@@ -31,6 +31,16 @@ export interface Noticia {
 
 const noticias: Noticia[] = [
   {
+    slug: 'adquisicion-de-tunicas',
+    titulo: 'Adquisición de Túnicas',
+    fecha: '2 de diciembre de 2026',
+    fechaOrden: '2026-12-02',
+    imagen: '/images/tunicas.jpeg',
+    alt: 'Cartel de Adquisición de Túnicas',
+    resumen: 'Ya puedes encargar tu túnica a medida para adultos, niños y monaguillos. Consulta los horarios de atención en la Parroquia y la Casa de Hermandad.',
+    posicionImagen: 'center 8%',
+  },
+  {
     slug: 'cabildo-elecciones',
     titulo: 'Cabildo General Extraordinario de Elecciones',
     fecha: '28 de abril de 2026',
