@@ -15,13 +15,34 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       <button class="btn" type="submit">Guardar contraseña</button>
     </form>
   </div>
+  <div class="tarjeta" style="max-width:480px;margin-top:1.25rem" id="caja-mfa" hidden>
+    <h2 style="margin-top:0">Verificación en dos pasos</h2>
+    <p class="ayuda" style="margin-bottom:1rem">
+      Además de la contraseña, al entrar se te pedirá un código de 6 cifras de una aplicación del móvil
+      (Google Authenticator, Microsoft Authenticator…). Así, aunque alguien averigüe tu contraseña, no podrá entrar.
+    </p>
+    <p id="mfa-estado"></p>
+    <button class="btn" type="button" id="btn-mfa-activar" hidden>Activar verificación en dos pasos</button>
+    <button class="btn btn-peligro" type="button" id="btn-mfa-desactivar" hidden>Desactivar</button>
+
+    <form id="form-mfa" hidden style="display:flex;flex-direction:column;gap:.85rem">
+      <p class="ayuda">1. Escanea este código con la aplicación del móvil:</p>
+      <img id="mfa-qr" alt="Código QR para la aplicación de autenticación" width="180" height="180" style="align-self:center;background:#fff;padding:.5rem;border-radius:8px" />
+      <p class="ayuda">¿No puedes escanearlo? Introduce esta clave a mano: <code id="mfa-secreto" style="word-break:break-all"></code></p>
+      <label>2. Escribe el código de 6 cifras que aparece en la aplicación
+        <input type="text" name="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+      </label>
+      <button class="btn" type="submit">Confirmar y activar</button>
+    </form>
+  </div>
+
   <!-- Se ejecuta antes que el cliente de Supabase limpie el enlace de la barra de direcciones -->
   <script is:inline>window.__hashInicial = location.hash;</script>
 </AdminLayout>
 
 <script>
   import { supabase, supabaseConfigurado } from '../../lib/supabase';
-  import { aviso, ROLES, type Rol } from '../../lib/admin';
+  import { aviso, ROLES, faltaSegundoPaso, type Rol } from '../../lib/admin';
 
   // Esta página no exige estar en la Junta: aquí llegan también los enlaces de
   // invitación y de "he olvidado mi contraseña" para crear la contraseña.
@@ -36,6 +57,13 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     }
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) {
+      location.replace('/admin/login?volver=/admin/cuenta');
+      return;
+    }
+
+    // Con verificación en dos pasos activada hay que pasar por el código
+    // (salvo si llega desde un enlace de recuperar contraseña o de invitación)
+    if (!vieneDeEnlace && (await faltaSegundoPaso())) {
       location.replace('/admin/login?volver=/admin/cuenta');
       return;
     }
@@ -55,6 +83,73 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       history.replaceState(null, '', location.pathname);
     }
     document.body.classList.add('listo');
+
+    // ---------------- Verificación en dos pasos ----------------
+    const cajaMfa = document.getElementById('caja-mfa')!;
+    const estadoMfa = document.getElementById('mfa-estado')!;
+    const btnActivar = document.getElementById('btn-mfa-activar') as HTMLButtonElement;
+    const btnDesactivar = document.getElementById('btn-mfa-desactivar') as HTMLButtonElement;
+    const formMfa = document.getElementById('form-mfa') as HTMLFormElement;
+    let factorPendiente: string | null = null;
+
+    async function pintarMfa() {
+      const { data } = await supabase.auth.mfa.listFactors();
+      const activo = data?.totp?.find((f) => f.status === 'verified');
+      cajaMfa.hidden = false;
+      formMfa.hidden = true;
+      btnActivar.hidden = Boolean(activo);
+      btnDesactivar.hidden = !activo;
+      estadoMfa.innerHTML = activo
+        ? '<span class="etiqueta etq-ok">Activada</span>'
+        : '<span class="etiqueta etq-neutra">Desactivada</span>';
+    }
+
+    btnActivar.addEventListener('click', async () => {
+      btnActivar.disabled = true;
+      // Borrar intentos anteriores que no se completaron
+      const { data: previos } = await supabase.auth.mfa.listFactors();
+      for (const f of previos?.all ?? []) {
+        if (f.status !== 'verified') await supabase.auth.mfa.unenroll({ factorId: f.id });
+      }
+      const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: `Panel Hermandad ${Date.now()}` });
+      btnActivar.disabled = false;
+      if (error || !data) return aviso('No se ha podido iniciar la activación. Inténtalo de nuevo.', 'error');
+      factorPendiente = data.id;
+      (document.getElementById('mfa-qr') as HTMLImageElement).src = data.totp.qr_code;
+      document.getElementById('mfa-secreto')!.textContent = data.totp.secret;
+      btnActivar.hidden = true;
+      formMfa.hidden = false;
+      formMfa.querySelector('input')!.focus();
+    });
+
+    formMfa.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      if (!factorPendiente) return;
+      const codigo = String(new FormData(formMfa).get('codigo')).trim();
+      const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: factorPendiente, code: codigo });
+      if (error) {
+        formMfa.reset();
+        return aviso('Código incorrecto. Prueba con el código que aparece ahora en la aplicación.', 'error');
+      }
+      factorPendiente = null;
+      formMfa.reset();
+      aviso('Verificación en dos pasos activada');
+      pintarMfa();
+    });
+
+    btnDesactivar.addEventListener('click', async () => {
+      if (!confirm('¿Desactivar la verificación en dos pasos? Tu cuenta quedará protegida solo con la contraseña.')) return;
+      const { data } = await supabase.auth.mfa.listFactors();
+      const activo = data?.totp?.find((f) => f.status === 'verified');
+      if (!activo) return pintarMfa();
+      const { error } = await supabase.auth.mfa.unenroll({ factorId: activo.id });
+      if (error) return aviso('Para desactivarla, cierra sesión y vuelve a entrar con el código de la aplicación.', 'error');
+      await supabase.auth.refreshSession();
+      aviso('Verificación en dos pasos desactivada');
+      pintarMfa();
+    });
+
+    pintarMfa();
 
     const form = document.getElementById('form-pass') as HTMLFormElement;
     form.addEventListener('submit', async (ev) => {

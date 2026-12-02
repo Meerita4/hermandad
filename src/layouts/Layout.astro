@@ -1,4 +1,9 @@
 ---
+// Fuente Cinzel alojada en la propia web (sin enviar datos a Google)
+import '@fontsource/cinzel/400.css';
+import '@fontsource/cinzel/500.css';
+import '@fontsource/cinzel/600.css';
+import '@fontsource/cinzel/700.css';
 interface Props {
   title: string;
   description?: string;
@@ -61,11 +66,6 @@ import Footer from '../components/Footer.astro'
     <meta name="msapplication-TileImage" content="/images/escudo.png" />
     <meta name="msapplication-TileColor" content="#8B0000" />
     <meta name="theme-color" content="#8B0000" />
-    
-    <!-- Fuentes -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&display=swap" rel="stylesheet" />
     
     <!-- Schema.org JSON-LD -->
     <script type="application/ld+json" set:html={JSON.stringify({

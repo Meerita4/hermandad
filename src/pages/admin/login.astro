@@ -22,6 +22,15 @@ import escudo from '../../images/escudo.png';
         <button class="btn" type="submit">Entrar</button>
       </form>
 
+      <form id="form-mfa" hidden>
+        <p class="ayuda-mfa">Abre tu aplicación de autenticación (Google Authenticator, Microsoft Authenticator…) y escribe el código de 6 cifras.</p>
+        <label>Código de verificación
+          <input type="text" name="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+        </label>
+        <button class="btn" type="submit">Verificar</button>
+        <button id="btn-cancelar-mfa" class="enlace" type="button">Cancelar y volver</button>
+      </form>
+
       <button id="btn-olvido" class="enlace" type="button">He olvidado mi contraseña</button>
       <a href="/" class="enlace">← Volver a la web</a>
     </div>
@@ -30,6 +39,7 @@ import escudo from '../../images/escudo.png';
 
 <script>
   import { supabase, supabaseConfigurado } from '../../lib/supabase';
+  import { faltaSegundoPaso } from '../../lib/admin';
 
   const form = document.getElementById('form-login') as HTMLFormElement;
   const mensaje = document.getElementById('mensaje')!;
@@ -47,6 +57,48 @@ import escudo from '../../images/escudo.png';
     mensaje.hidden = false;
   }
 
+  const formMfa = document.getElementById('form-mfa') as HTMLFormElement;
+  const btnOlvido = document.getElementById('btn-olvido') as HTMLButtonElement;
+
+
+  function pedirCodigo() {
+    form.hidden = true;
+    btnOlvido.hidden = true;
+    formMfa.hidden = false;
+    mensaje.hidden = true;
+    formMfa.querySelector('input')!.focus();
+  }
+
+  async function continuar() {
+    if (await faltaSegundoPaso()) pedirCodigo();
+    else location.replace(volver);
+  }
+
+  formMfa.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const boton = formMfa.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    boton.disabled = true;
+    const codigo = String(new FormData(formMfa).get('codigo')).trim();
+    const { data: factores } = await supabase.auth.mfa.listFactors();
+    const factor = factores?.totp?.find((f) => f.status === 'verified');
+    if (!factor) {
+      boton.disabled = false;
+      return mostrar('No se ha encontrado tu método de verificación. Contacta con el administrador.');
+    }
+    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code: codigo });
+    boton.disabled = false;
+    if (error) {
+      formMfa.reset();
+      return mostrar('Código incorrecto o caducado. Prueba con el código que aparece ahora en la aplicación.');
+    }
+    location.replace(volver);
+  });
+
+  document.getElementById('btn-cancelar-mfa')!.addEventListener('click', async () => {
+    await supabase.auth.signOut();
+    location.reload();
+  });
+
   if (!supabaseConfigurado) {
     mostrar('El panel aún no está configurado: faltan las variables de Supabase.');
     form.querySelector('button')!.disabled = true;
@@ -55,7 +107,7 @@ import escudo from '../../images/escudo.png';
       mostrar('Tu cuenta no tiene acceso al panel. Pide al administrador que te dé de alta en la Junta.');
     } else {
       supabase.auth.getSession().then(({ data }) => {
-        if (data.session) location.replace(volver);
+        if (data.session) continuar();
       });
     }
   }
@@ -82,7 +134,9 @@ import escudo from '../../images/escudo.png';
       boton.textContent = 'Entrar';
       return;
     }
-    location.replace(volver);
+    boton.disabled = false;
+    boton.textContent = 'Entrar';
+    continuar();
   });
 
   document.getElementById('btn-olvido')!.addEventListener('click', async () => {
@@ -106,6 +160,8 @@ import escudo from '../../images/escudo.png';
   .login-caja form { width: 100%; display: flex; flex-direction: column; gap: 0.85rem; text-align: left; margin: 0.5rem 0; }
   .login-caja .btn { width: 100%; padding: 0.7rem; }
   .enlace { background: none; border: 0; color: var(--granate); font: inherit; font-size: 0.9rem; cursor: pointer; text-decoration: underline; }
+  .ayuda-mfa { font-size: 0.9rem; color: var(--suave); }
+  .login-caja form[hidden] { display: none; }
   .mensaje { width: 100%; padding: 0.65rem 0.8rem; border-radius: 8px; font-size: 0.9rem; text-align: left; }
   .mensaje-error { background: var(--rojo-claro); color: var(--rojo); }
   .mensaje-ok { background: var(--verde-claro); color: var(--verde); }

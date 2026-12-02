@@ -1,5 +1,6 @@
 ---
 import type { Noticia } from '../data/noticias';
+import { webpSrcset } from '../lib/imagenes';
 
 interface Props {
   noticias: Noticia[];
@@ -14,12 +15,15 @@ const { noticias } = Astro.props;
       <a href={`/noticias/${n.slug}`} class="noticia-card-link">
         <article class="noticia-card">
           <div class="noticia-imagen">
-            <img
+            <picture>
+              <source type="image/webp" srcset={webpSrcset(n.imagen, 1600)} sizes="(max-width: 768px) 100vw, 400px" />
+              <img
               src={n.imagen}
               alt={n.alt}
               loading="lazy"
               style={n.posicionImagen ? `object-position: ${n.posicionImagen};` : undefined}
-            />
+              />
+            </picture>
           </div>
           <div class="noticia-fecha">{n.fecha}</div>
           <h3>{n.titulo}</h3>

@@ -5,7 +5,7 @@ User-agent: *
 Allow: /
 
 # Sitemap
-Sitemap: https://www.hermandaddesantaangela.com/sitemap.xml
+Sitemap: https://www.hermandaddesantaangela.com/sitemap-index.xml
 
 # Bloquear archivos innecesarios
 Disallow: /*.pdf$
