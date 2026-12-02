@@ -1,0 +1,68 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import NoticiasGrid from '../../components/NoticiasGrid.astro';
+import { noticiasOrdenadas } from '../../data/noticias';
+---
+
+<Layout
+  title="Noticias | Hermandad de Santa Ángela"
+  description="Todas las noticias, convocatorias y comunicados de la Hermandad Sacramental de Santa Ángela de la Cruz, Sanlúcar de Barrameda."
+  canonical="/noticias"
+>
+  <main class="noticias-page">
+    <a href="/" class="back-link">← Volver al inicio</a>
+    <h1>Noticias de la Hermandad</h1>
+    <p class="intro">Convocatorias, cultos y comunicados de nuestra Hermandad.</p>
+    <NoticiasGrid noticias={noticiasOrdenadas} />
+  </main>
+</Layout>
+
+<style>
+  .noticias-page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 3rem 1rem 4rem;
+    width: 100%;
+  }
+
+  .back-link {
+    display: inline-block;
+    color: #800020;
+    font-weight: 500;
+    margin-bottom: 1.5rem;
+  }
+
+  .back-link:hover {
+    text-decoration: underline;
+  }
+
+  h1 {
+    font-family: 'Cinzel', serif;
+    font-size: 2.5rem;
+    text-align: center;
+    color: #333;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 0.75rem;
+  }
+
+  .intro {
+    text-align: center;
+    color: #666;
+    margin-bottom: 3rem;
+  }
+
+  @media (max-width: 768px) {
+    .noticias-page {
+      padding: 2rem 0.75rem 3rem;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+    }
+
+    .intro {
+      margin-bottom: 2rem;
+    }
+  }
+</style>
