@@ -1,0 +1,224 @@
+---
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout
+  title="I Aniversario como Hermandad de Penitencia | Hermandad de Santa Ángela"
+  description="La Hermandad de Santa Ángela celebra su primer aniversario como Hermandad de Penitencia, con la mirada puesta en el próximo Miércoles Santo."
+  canonical="/noticias/i-aniversario-hermandad"
+  image="/images/aniversario.jpeg"
+>
+  <main class="noticia-detalle">
+    <a href="/noticias" class="back-link">← Volver a noticias</a>
+    <article>
+      <div class="noticia-header">
+        <h1>I Aniversario de la Hermandad de Santa Ángela</h1>
+        <div class="noticia-meta">
+          <span class="noticia-fecha">23 de noviembre de 2026</span>
+          <span class="noticia-categoria">Noticias</span>
+        </div>
+      </div>
+
+      <figure class="foto-horizontal">
+        <img src="/images/aniversario.jpeg" alt="El paso del Santísimo Cristo del Amor y Humildad ante Caifás por las calles de la Dehesilla, rodeado de fieles" width="1600" height="1066">
+        <figcaption>Fotografía: Fran Fotografía</figcaption>
+      </figure>
+
+      <div class="noticia-contenido">
+        <p>Hoy nuestra corporación celebra su primer aniversario como Hermandad de Penitencia. Un año de alegrías, sacrificios, emociones y momentos inolvidables, pero, sobre todo, un año en el que hemos mantenido intacta la ilusión y el compromiso de seguir creciendo como comunidad cristiana, con la mirada puesta en nuestro próximo Miércoles Santo.</p>
+
+        <p>Queridos hermanos, hoy no es un día cualquiera. Parece que fue ayer cuando nuestro Vicario General, el Rvdo. Padre D. Roberto Romero Barello, presidía la Solemne Eucaristía celebrada en nuestra Parroquia, tras la lectura del Decreto por el que nuestra Agrupación Parroquial quedaba erigida como Hermandad de Penitencia. Un momento histórico que quedará para siempre grabado en la memoria de todos los que tuvimos la dicha de vivirlo y que supuso el comienzo de una nueva etapa en nuestra historia.</p>
+
+        <p class="hashtags">#HermandaddeSantaÁngela<br>#AmoryHumildad<br>#LaDehesilla</p>
+      </div>
+    </article>
+  </main>
+</Layout>
+
+<style>
+  .noticia-detalle {
+    max-width: 1100px;
+    margin: 2rem auto;
+    padding: 0 1.5rem;
+  }
+
+  .back-link {
+    display: inline-block;
+    color: #8B0000;
+    text-decoration: none;
+    margin-bottom: 2rem;
+    font-weight: 500;
+    font-size: 0.95rem;
+    transition: color 0.3s;
+  }
+
+  .back-link:hover {
+    color: #5a0000;
+  }
+
+  .noticia-header {
+    margin-bottom: 2.5rem;
+    border-bottom: 3px solid #8B0000;
+    padding-bottom: 1.5rem;
+  }
+
+  h1 {
+    font-family: 'Cinzel', serif;
+    font-size: 2.8rem;
+    color: #1a1a1a;
+    margin-bottom: 1rem;
+    line-height: 1.2;
+  }
+
+  .noticia-meta {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    font-size: 0.9rem;
+  }
+
+  .noticia-fecha {
+    color: #666;
+  }
+
+  .noticia-categoria {
+    background: #8B0000;
+    color: white;
+    padding: 0.25rem 0.75rem;
+    border-radius: 3px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .noticia-body {
+    display: flex;
+    gap: 3rem;
+    align-items: flex-start;
+  }
+
+  .noticia-imagen-destacada {
+    flex: 0 0 500px;
+  }
+
+  .noticia-imagen-destacada img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 4px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+  }
+
+  .noticia-contenido {
+    line-height: 1.9;
+    color: #333;
+    font-size: 1.1rem;
+    text-align: justify;
+  }
+
+  .noticia-contenido p {
+    margin-bottom: 1.5rem;
+  }
+
+  .noticia-contenido ul, .noticia-contenido ol {
+    margin: 1.5rem 0 1.5rem 2rem;
+    line-height: 2;
+  }
+
+  .noticia-contenido li {
+    margin-bottom: 0.8rem;
+  }
+
+  h3 {
+    font-family: 'Cinzel', serif;
+    font-size: 1.3rem;
+    color: #8B0000;
+    margin: 2rem 0 0.3rem;
+  }
+
+  .enlace {
+    color: #8B0000;
+    font-weight: 600;
+    text-decoration: underline;
+  }
+
+  .foto-horizontal {
+    margin: 0 0 2.5rem;
+  }
+
+  .foto-horizontal img {
+    width: 100%;
+    height: auto;
+    border-radius: 4px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+    display: block;
+  }
+
+  .foto-horizontal figcaption {
+    font-size: 0.85rem;
+    color: #777;
+    margin-top: 0.5rem;
+    text-align: right;
+  }
+
+  .noticia-contenido {
+    max-width: 800px;
+  }
+
+  .hashtags {
+    margin-top: 2rem;
+    color: #8B0000;
+    font-weight: 600;
+    font-size: 1rem;
+    line-height: 2;
+  }
+
+  @media (max-width: 768px) {
+    .noticia-detalle {
+      padding: 0 1rem;
+    }
+
+    .noticia-body {
+      flex-direction: column;
+    }
+
+    .noticia-imagen-destacada {
+      flex: none;
+      max-width: 400px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 2rem;
+    }
+
+    .noticia-contenido {
+      font-size: 1rem;
+    }
+
+    .noticia-contenido ul, .noticia-contenido ol {
+      margin-left: 1rem;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .noticia-detalle {
+      padding: 0 0.75rem;
+      margin: 1rem auto;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+    }
+
+    .noticia-meta {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.5rem;
+    }
+
+    .noticia-contenido {
+      font-size: 0.95rem;
+    }
+  }
+</style>

@@ -31,6 +31,16 @@ export interface Noticia {
 
 const noticias: Noticia[] = [
   {
+    slug: 'i-aniversario-hermandad',
+    titulo: 'I Aniversario de la Hermandad',
+    fecha: '23 de noviembre de 2026',
+    fechaOrden: '2026-11-23',
+    imagen: '/images/aniversario.jpeg',
+    alt: 'El paso del Señor por las calles de la Dehesilla',
+    resumen: 'Nuestra corporación celebra su primer aniversario como Hermandad de Penitencia, con la mirada puesta en nuestro próximo Miércoles Santo.',
+    posicionImagen: 'center 40%',
+  },
+  {
     slug: 'iguala-y-ensayos-costaleros',
     titulo: 'Igualá y Ensayos de Costaleros',
     fecha: '2 de diciembre de 2026',
