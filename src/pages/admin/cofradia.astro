@@ -1,0 +1,535 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+---
+
+<AdminLayout title="Cofradía" activo="cofradia">
+  <h1>Organización de la Cofradía</h1>
+  <p class="subtitulo">Puestos de la estación de penitencia y hermanos asignados</p>
+
+  <div class="barra no-imprimir">
+    <select id="salida" aria-label="Salida" class="crece"></select>
+    <button class="btn" id="btn-nueva-salida" data-editar hidden>+ Nueva salida</button>
+    <button class="btn btn-sec" id="btn-editar-salida" data-editar hidden>Editar salida</button>
+  </div>
+
+  <div id="sin-salidas" class="tarjeta" hidden>
+    <p>Todavía no hay ninguna salida creada.</p>
+    <p class="ayuda" data-editar hidden>Pulsa «+ Nueva salida» para crear, por ejemplo, la «Estación de Penitencia · Miércoles Santo 2027».</p>
+  </div>
+
+  <section id="vista-salida" hidden>
+    <div class="cabecera-salida">
+      <div>
+        <h2 id="salida-nombre" style="margin:0"></h2>
+        <p class="ayuda" id="salida-info"></p>
+      </div>
+      <div class="cubierto">
+        <strong id="cubierto-texto"></strong>
+        <div class="progreso"><div id="cubierto-barra"></div></div>
+      </div>
+    </div>
+
+    <div class="barra no-imprimir">
+      <input class="crece" type="search" id="buscar" placeholder="Buscar hermano o puesto…" />
+      <label class="check"><input type="checkbox" id="solo-vacantes" /> Solo puestos con vacantes</label>
+      <button class="btn" id="btn-nuevo-puesto" data-editar hidden>+ Puesto</button>
+      <button class="btn btn-sec" id="btn-exportar">Exportar Excel</button>
+      <button class="btn btn-sec" id="btn-imprimir">Imprimir</button>
+    </div>
+
+    <div id="sin-puestos" class="tarjeta" hidden>
+      <p>Esta salida aún no tiene puestos.</p>
+      <div class="barra" style="margin:0.75rem 0 0" data-editar hidden>
+        <button class="btn" id="btn-plantilla">Cargar plantilla de puestos</button>
+        <select id="copiar-de" aria-label="Copiar puestos de otra salida"></select>
+        <button class="btn btn-sec" id="btn-copiar">Copiar puestos</button>
+      </div>
+      <p class="ayuda">La plantilla incluye Cruz de Guía, faroles, tramos con sus insignias y varas, presidencia, acólitos, paso y costaleros. Luego puedes cambiar, añadir o quitar lo que necesites.</p>
+    </div>
+
+    <div id="puestos"></div>
+  </section>
+
+  <!-- Diálogo: salida -->
+  <dialog id="dialogo-salida">
+    <form>
+      <h2 id="salida-titulo">Salida</h2>
+      <div class="campos">
+        <label class="ancho">Nombre * <input name="nombre" required maxlength="150" placeholder="Estación de Penitencia · Miércoles Santo 2027" /></label>
+        <label>Año * <input type="number" name="anio" min="2000" max="2100" required /></label>
+        <label>Fecha <input type="date" name="fecha" /></label>
+        <label class="ancho">Notas <textarea name="notas" rows="3" maxlength="2000"></textarea></label>
+      </div>
+      <div class="dialogo-pie">
+        <button type="button" class="btn btn-peligro" id="btn-borrar-salida" style="margin-right:auto">Eliminar salida</button>
+        <button type="button" class="btn btn-sec" data-cerrar>Cancelar</button>
+        <button type="submit" class="btn">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Diálogo: puesto -->
+  <dialog id="dialogo-puesto">
+    <form>
+      <h2 id="puesto-titulo">Puesto</h2>
+      <div class="campos">
+        <label>Sección * <input name="seccion" required maxlength="100" list="secciones" placeholder="Cruz de Guía, Tramo 1, Paso…" /></label>
+        <label>Puesto * <input name="nombre" required maxlength="100" placeholder="Farol, Vara, Costalero…" /></label>
+        <label>Nº de plazas * <input type="number" name="plazas" min="1" max="500" required /></label>
+        <label>Orden <input type="number" name="orden" /></label>
+      </div>
+      <datalist id="secciones"></datalist>
+      <p class="ayuda">El orden define cómo aparecen las secciones y puestos (de menor a mayor).</p>
+      <div class="dialogo-pie">
+        <button type="button" class="btn btn-sec" data-cerrar>Cancelar</button>
+        <button type="submit" class="btn">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Diálogo: asignar hermanos -->
+  <dialog id="dialogo-asignar">
+    <div class="asignar">
+      <h2 id="asignar-titulo">Asignar</h2>
+      <p class="ayuda" id="asignar-info"></p>
+      <div class="barra" style="margin:0">
+        <input class="crece" type="search" id="asignar-buscar" placeholder="Buscar hermano…" />
+        <label class="check"><input type="checkbox" id="asignar-al-corriente" checked /> Solo al corriente de pago</label>
+      </div>
+      <ul id="asignar-lista" class="lista-hermanos"></ul>
+      <div class="dialogo-pie">
+        <button type="button" class="btn" data-cerrar>Hecho</button>
+      </div>
+    </div>
+  </dialog>
+</AdminLayout>
+
+<script>
+  import { supabase } from '../../lib/supabase';
+  import {
+    requerirSesion, puedeEditar, esc, fecha, normalizar, aviso, traducirError, traerTodo,
+    descargarCSV, abrirDialogo, rellenarFormulario, formularioAObjeto,
+  } from '../../lib/admin';
+
+  interface Salida { id: number; anio: number; nombre: string; fecha: string | null; notas: string | null }
+  interface Puesto { id: number; salida_id: number; seccion: string; nombre: string; plazas: number; orden: number }
+  interface HermanoMin { id: number; numero: number | null; nombre: string; apellidos: string }
+  interface Asignacion { id: number; puesto_id: number; hermano_id: number; hermanos: HermanoMin | null }
+
+  const PLANTILLA: [string, string, number][] = [
+    ['Cruz de Guía', 'Cruz de Guía', 1],
+    ['Cruz de Guía', 'Faroles de la Cruz de Guía', 2],
+    ['Cruz de Guía', 'Fiscal de Cruz', 1],
+    ['Tramo 1', 'Diputado de tramo', 1],
+    ['Tramo 1', 'Bandera Sacramental', 1],
+    ['Tramo 1', 'Varas de la Bandera', 2],
+    ['Tramo 1', 'Nazarenos con cirio', 20],
+    ['Tramo 2', 'Diputado de tramo', 1],
+    ['Tramo 2', 'Senatus', 1],
+    ['Tramo 2', 'Varas del Senatus', 2],
+    ['Tramo 2', 'Nazarenos con cirio', 20],
+    ['Tramo 3', 'Diputado de tramo', 1],
+    ['Tramo 3', 'Estandarte', 1],
+    ['Tramo 3', 'Varas del Estandarte', 2],
+    ['Tramo 3', 'Libro de Reglas', 1],
+    ['Tramo 3', 'Varas del Libro de Reglas', 2],
+    ['Tramo 3', 'Nazarenos con cirio', 20],
+    ['Presidencia', 'Varas de Presidencia', 3],
+    ['Presidencia', 'Diputado Mayor de Gobierno', 1],
+    ['Presidencia', 'Fiscal de Paso', 1],
+    ['Presidencia', 'Bocinas', 4],
+    ['Cuerpo de acólitos', 'Pertiguero', 1],
+    ['Cuerpo de acólitos', 'Ciriales', 4],
+    ['Cuerpo de acólitos', 'Incensarios', 2],
+    ['Cuerpo de acólitos', 'Naveta', 1],
+    ['Paso de Misterio', 'Capataz', 1],
+    ['Paso de Misterio', 'Auxiliares de capataz', 2],
+    ['Paso de Misterio', 'Costaleros', 30],
+    ['Penitentes', 'Cruces de penitencia', 10],
+  ];
+
+  let editable = false;
+  let salidas: Salida[] = [];
+  let salida: Salida | null = null;
+  let puestos: Puesto[] = [];
+  let asignaciones: Asignacion[] = [];
+  let hermanos: HermanoMin[] = [];
+  let pagados = new Set<number>();
+  let conCuota = new Set<number>();
+
+  const selSalida = document.getElementById('salida') as HTMLSelectElement;
+  const contPuestos = document.getElementById('puestos')!;
+  const buscar = document.getElementById('buscar') as HTMLInputElement;
+  const soloVacantes = document.getElementById('solo-vacantes') as HTMLInputElement;
+
+  // ------------------------------------------------------------------ carga
+  async function cargarSalidas(seleccionar?: number) {
+    const { data, error } = await supabase.from('salidas').select('*').order('anio', { ascending: false }).order('fecha', { ascending: false });
+    if (error) return aviso(traducirError(error), 'error');
+    salidas = data ?? [];
+    selSalida.innerHTML = salidas.map((s) => `<option value="${s.id}">${esc(s.nombre)} (${s.anio})</option>`).join('');
+    document.getElementById('sin-salidas')!.hidden = salidas.length > 0;
+    document.getElementById('vista-salida')!.hidden = salidas.length === 0;
+    (document.getElementById('btn-editar-salida') as HTMLElement).hidden = !editable || !salidas.length;
+    if (!salidas.length) return;
+
+    const deUrl = Number(new URLSearchParams(location.search).get('salida'));
+    const id = seleccionar ?? (salidas.some((s) => s.id === deUrl) ? deUrl : salidas[0].id);
+    selSalida.value = String(id);
+    await cargarSalida();
+  }
+
+  async function cargarSalida() {
+    salida = salidas.find((s) => s.id === Number(selSalida.value)) ?? null;
+    if (!salida) return;
+    history.replaceState(null, '', `?salida=${salida.id}`);
+
+    try {
+      const [p, a, c] = await Promise.all([
+        traerTodo<Puesto>((x, y) => supabase.from('puestos').select('*').eq('salida_id', salida!.id).order('orden').order('id').range(x, y)),
+        traerTodo<Asignacion>((x, y) => supabase.from('asignaciones').select('id, puesto_id, hermano_id, hermanos(id, numero, nombre, apellidos)').eq('salida_id', salida!.id).range(x, y)),
+        traerTodo<{ hermano_id: number; pagado: boolean }>((x, y) => supabase.from('cuotas').select('hermano_id, pagado').eq('anio', salida!.anio).range(x, y)),
+      ]);
+      puestos = p;
+      asignaciones = a;
+      conCuota = new Set(c.map((x) => x.hermano_id));
+      pagados = new Set(c.filter((x) => x.pagado).map((x) => x.hermano_id));
+    } catch (e: any) {
+      return aviso(traducirError(e), 'error');
+    }
+
+    document.getElementById('salida-nombre')!.textContent = salida.nombre;
+    document.getElementById('salida-info')!.textContent =
+      [salida.fecha ? fecha(salida.fecha) : 'Fecha por definir', salida.notas].filter(Boolean).join(' · ');
+
+    const otras = salidas.filter((s) => s.id !== salida!.id);
+    const selCopiar = document.getElementById('copiar-de') as HTMLSelectElement;
+    selCopiar.innerHTML = otras.length
+      ? otras.map((s) => `<option value="${s.id}">De: ${esc(s.nombre)} (${s.anio})</option>`).join('')
+      : '<option value="">No hay otras salidas</option>';
+    (document.getElementById('btn-copiar') as HTMLButtonElement).disabled = !otras.length;
+
+    pintar();
+  }
+
+  // ------------------------------------------------------------------ pintar
+  function pintar() {
+    const totalPlazas = puestos.reduce((s, p) => s + p.plazas, 0);
+    const pct = totalPlazas ? Math.round((asignaciones.length / totalPlazas) * 100) : 0;
+    document.getElementById('cubierto-texto')!.textContent = `${asignaciones.length} / ${totalPlazas} plazas cubiertas`;
+    (document.getElementById('cubierto-barra') as HTMLElement).style.width = `${pct}%`;
+    document.getElementById('sin-puestos')!.hidden = puestos.length > 0;
+
+    const q = normalizar(buscar.value.trim());
+    const porPuesto = new Map<number, Asignacion[]>();
+    for (const a of asignaciones) porPuesto.set(a.puesto_id, [...(porPuesto.get(a.puesto_id) ?? []), a]);
+
+    const secciones = new Map<string, Puesto[]>();
+    for (const p of puestos) {
+      const asig = porPuesto.get(p.id) ?? [];
+      if (soloVacantes.checked && asig.length >= p.plazas) continue;
+      if (q) {
+        const texto = normalizar(`${p.seccion} ${p.nombre} ${asig.map((a) => `${a.hermanos?.nombre} ${a.hermanos?.apellidos}`).join(' ')}`);
+        if (!texto.includes(q)) continue;
+      }
+      secciones.set(p.seccion, [...(secciones.get(p.seccion) ?? []), p]);
+    }
+
+    (document.getElementById('secciones') as HTMLDataListElement).innerHTML =
+      [...new Set(puestos.map((p) => p.seccion))].map((s) => `<option value="${esc(s)}">`).join('');
+
+    if (puestos.length && !secciones.size) {
+      contPuestos.innerHTML = '<p class="vacio">Ningún puesto coincide con el filtro.</p>';
+      return;
+    }
+
+    contPuestos.innerHTML = [...secciones].map(([nombre, lista]) => `
+      <div class="seccion">
+        <h3>${esc(nombre)}</h3>
+        <div class="tabla-env">
+          <table>
+            <tbody>
+              ${lista.map((p) => {
+                const asig = (porPuesto.get(p.id) ?? []).sort((x, y) => (x.hermanos?.apellidos ?? '').localeCompare(y.hermanos?.apellidos ?? ''));
+                const completo = asig.length >= p.plazas;
+                return `<tr>
+                  <td class="col-puesto">
+                    <strong>${esc(p.nombre)}</strong><br />
+                    <span class="etiqueta ${completo ? 'etq-ok' : 'etq-no'}">${asig.length}/${p.plazas}</span>
+                  </td>
+                  <td>
+                    <div class="fichas">
+                      ${asig.map((a) => `<span class="ficha ${pagados.has(a.hermano_id) ? '' : 'ficha-aviso'}" title="${pagados.has(a.hermano_id) ? '' : 'Cuota no pagada'}">
+                        ${a.hermanos?.numero ? `<small>${esc(a.hermanos.numero)}</small>` : ''}
+                        ${esc(a.hermanos?.apellidos)}, ${esc(a.hermanos?.nombre)}
+                        ${editable ? `<button class="quitar no-imprimir" data-quitar="${a.id}" aria-label="Quitar">×</button>` : ''}
+                      </span>`).join('')}
+                      ${editable && !completo ? `<button class="btn btn-sec btn-peq no-imprimir" data-asignar="${p.id}">+ Asignar</button>` : ''}
+                      ${!asig.length && !editable ? '<span class="ayuda">Vacante</span>' : ''}
+                    </div>
+                  </td>
+                  <td class="acciones">
+                    ${editable ? `<button class="btn-icono" data-editar-puesto="${p.id}" title="Editar puesto">✎</button>
+                    <button class="btn-icono" data-borrar-puesto="${p.id}" title="Eliminar puesto">🗑</button>` : ''}
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`).join('');
+  }
+
+  // ------------------------------------------------------------------ salidas
+  async function editarSalida(s?: Salida) {
+    const dialogo = document.getElementById('dialogo-salida') as HTMLDialogElement;
+    const form = dialogo.querySelector('form')!;
+    document.getElementById('salida-titulo')!.textContent = s ? 'Editar salida' : 'Nueva salida';
+    const borrar = document.getElementById('btn-borrar-salida') as HTMLButtonElement;
+    borrar.hidden = !s;
+    borrar.onclick = async () => {
+      if (!s) return;
+      if (!confirm(`¿Eliminar «${s.nombre}» con TODOS sus puestos y asignaciones?\n\nEsto no se puede deshacer.`)) return;
+      dialogo.close();
+      const { error } = await supabase.from('salidas').delete().eq('id', s.id);
+      if (error) return aviso(traducirError(error), 'error');
+      aviso('Salida eliminada');
+      history.replaceState(null, '', location.pathname);
+      cargarSalidas();
+    };
+
+    const anio = new Date().getFullYear() + (new Date().getMonth() > 5 ? 1 : 0);
+    rellenarFormulario(form, s ?? { anio, nombre: `Estación de Penitencia ${anio}` });
+    const datos = await abrirDialogo(dialogo);
+    if (!datos) return;
+    const obj = formularioAObjeto(form, datos);
+    const { data, error } = s
+      ? await supabase.from('salidas').update(obj).eq('id', s.id).select('id').single()
+      : await supabase.from('salidas').insert(obj).select('id').single();
+    if (error) return aviso(traducirError(error), 'error');
+    aviso(s ? 'Salida actualizada' : 'Salida creada');
+    cargarSalidas(data.id);
+  }
+
+  document.getElementById('btn-nueva-salida')!.addEventListener('click', () => editarSalida());
+  document.getElementById('btn-editar-salida')!.addEventListener('click', () => salida && editarSalida(salida));
+  selSalida.addEventListener('change', cargarSalida);
+
+  // ------------------------------------------------------------------ puestos
+  async function crearPuestos(filas: Omit<Puesto, 'id'>[]) {
+    const { error } = await supabase.from('puestos').insert(filas);
+    if (error) return aviso(traducirError(error), 'error');
+    aviso(`${filas.length} puestos creados`);
+    cargarSalida();
+  }
+
+  document.getElementById('btn-plantilla')!.addEventListener('click', () => {
+    if (!salida) return;
+    crearPuestos(PLANTILLA.map(([seccion, nombre, plazas], i) => ({ salida_id: salida!.id, seccion, nombre, plazas, orden: (i + 1) * 10 })));
+  });
+
+  document.getElementById('btn-copiar')!.addEventListener('click', async () => {
+    const origen = Number((document.getElementById('copiar-de') as HTMLSelectElement).value);
+    if (!salida || !origen) return;
+    const { data, error } = await supabase.from('puestos').select('seccion, nombre, plazas, orden').eq('salida_id', origen);
+    if (error) return aviso(traducirError(error), 'error');
+    if (!data?.length) return aviso('Esa salida no tiene puestos', 'error');
+    crearPuestos(data.map((p) => ({ ...p, salida_id: salida!.id })));
+  });
+
+  async function editarPuesto(p?: Puesto) {
+    if (!salida) return;
+    const dialogo = document.getElementById('dialogo-puesto') as HTMLDialogElement;
+    const form = dialogo.querySelector('form')!;
+    document.getElementById('puesto-titulo')!.textContent = p ? 'Editar puesto' : 'Nuevo puesto';
+    const maxOrden = Math.max(0, ...puestos.map((x) => x.orden));
+    rellenarFormulario(form, p ?? { plazas: 1, orden: maxOrden + 10 });
+    const datos = await abrirDialogo(dialogo);
+    if (!datos) return;
+    const obj = formularioAObjeto(form, datos);
+    obj.orden ??= 0;
+    if (p) {
+      const ocupadas = asignaciones.filter((a) => a.puesto_id === p.id).length;
+      if (obj.plazas < ocupadas) return aviso(`Hay ${ocupadas} hermanos asignados: quita alguno antes de reducir las plazas.`, 'error');
+    }
+    const { error } = p
+      ? await supabase.from('puestos').update(obj).eq('id', p.id)
+      : await supabase.from('puestos').insert({ ...obj, salida_id: salida.id });
+    if (error) return aviso(traducirError(error), 'error');
+    aviso(p ? 'Puesto actualizado' : 'Puesto añadido');
+    cargarSalida();
+  }
+
+  document.getElementById('btn-nuevo-puesto')!.addEventListener('click', () => editarPuesto());
+
+  // ------------------------------------------------------------------ asignar
+  const dlgAsignar = document.getElementById('dialogo-asignar') as HTMLDialogElement;
+  const listaAsignar = document.getElementById('asignar-lista')!;
+  const buscarAsignar = document.getElementById('asignar-buscar') as HTMLInputElement;
+  const alCorriente = document.getElementById('asignar-al-corriente') as HTMLInputElement;
+  let puestoAsignando: Puesto | null = null;
+
+  function pintarAsignar() {
+    const p = puestoAsignando;
+    if (!p) return;
+    const ocupadas = asignaciones.filter((a) => a.puesto_id === p.id).length;
+    document.getElementById('asignar-titulo')!.textContent = `${p.seccion} · ${p.nombre}`;
+    document.getElementById('asignar-info')!.textContent = ocupadas >= p.plazas
+      ? `Puesto completo (${ocupadas}/${p.plazas}).`
+      : `Quedan ${p.plazas - ocupadas} de ${p.plazas} plazas. Pulsa sobre un hermano para asignarlo.`;
+
+    const yaAsignado = new Map(asignaciones.map((a) => [a.hermano_id, a.puesto_id]));
+    const nombrePuesto = new Map(puestos.map((x) => [x.id, `${x.seccion} · ${x.nombre}`]));
+    const q = normalizar(buscarAsignar.value.trim());
+    const hayCuotas = conCuota.size > 0;
+
+    const lista = hermanos.filter((h) => {
+      if (alCorriente.checked && hayCuotas && !pagados.has(h.id)) return false;
+      return !q || normalizar(`${h.numero ?? ''} ${h.nombre} ${h.apellidos}`).includes(q);
+    }).slice(0, 200);
+
+    listaAsignar.innerHTML = lista.length ? lista.map((h) => {
+      const otro = yaAsignado.get(h.id);
+      const estado = !conCuota.has(h.id) ? '<span class="etiqueta etq-neutra">Sin cuota</span>'
+        : pagados.has(h.id) ? '<span class="etiqueta etq-ok">Al corriente</span>' : '<span class="etiqueta etq-no">Debe cuota</span>';
+      return `<li>
+        <button type="button" data-hermano="${h.id}" ${otro || ocupadas >= p.plazas ? 'disabled' : ''}>
+          <span><small>${esc(h.numero ?? '')}</small> ${esc(h.apellidos)}, ${esc(h.nombre)}</span>
+          <span>${otro ? `<span class="ayuda">${otro === p.id ? 'En este puesto' : `Ya en: ${esc(nombrePuesto.get(otro))}`}</span>` : estado}</span>
+        </button>
+      </li>`;
+    }).join('') : `<li class="vacio">No hay hermanos que mostrar.${alCorriente.checked && hayCuotas ? ' Prueba a desmarcar «Solo al corriente de pago».' : ''}</li>`;
+  }
+
+  async function abrirAsignar(p: Puesto) {
+    puestoAsignando = p;
+    buscarAsignar.value = '';
+    if (!hermanos.length) {
+      hermanos = await traerTodo<HermanoMin>((a, b) =>
+        supabase.from('hermanos').select('id, numero, nombre, apellidos').eq('activo', true).order('apellidos').order('nombre').range(a, b));
+    }
+    if (!conCuota.size) alCorriente.checked = false;
+    pintarAsignar();
+    dlgAsignar.querySelector<HTMLButtonElement>('[data-cerrar]')!.onclick = () => dlgAsignar.close();
+    dlgAsignar.showModal();
+    buscarAsignar.focus();
+  }
+
+  listaAsignar.addEventListener('click', async (ev) => {
+    const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button[data-hermano]');
+    if (!btn || !puestoAsignando || !salida) return;
+    btn.disabled = true;
+    const { data, error } = await supabase.from('asignaciones')
+      .insert({ puesto_id: puestoAsignando.id, salida_id: salida.id, hermano_id: Number(btn.dataset.hermano) })
+      .select('id, puesto_id, hermano_id, hermanos(id, numero, nombre, apellidos)')
+      .single();
+    if (error) {
+      btn.disabled = false;
+      return aviso(traducirError(error), 'error');
+    }
+    asignaciones.push(data as unknown as Asignacion);
+    pintar();
+    pintarAsignar();
+    const ocupadas = asignaciones.filter((a) => a.puesto_id === puestoAsignando!.id).length;
+    if (ocupadas >= puestoAsignando.plazas) {
+      dlgAsignar.close();
+      aviso('Puesto completo');
+    }
+  });
+
+  buscarAsignar.addEventListener('input', pintarAsignar);
+  alCorriente.addEventListener('change', pintarAsignar);
+
+  // ------------------------------------------------------------------ clicks en puestos
+  contPuestos.addEventListener('click', async (ev) => {
+    const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button');
+    if (!btn) return;
+    const d = btn.dataset;
+
+    if (d.asignar) {
+      const p = puestos.find((x) => x.id === Number(d.asignar));
+      if (p) abrirAsignar(p);
+    } else if (d.quitar) {
+      const a = asignaciones.find((x) => x.id === Number(d.quitar));
+      if (!a || !confirm(`¿Quitar a ${a.hermanos?.nombre} ${a.hermanos?.apellidos} de este puesto?`)) return;
+      const { error } = await supabase.from('asignaciones').delete().eq('id', a.id);
+      if (error) return aviso(traducirError(error), 'error');
+      asignaciones = asignaciones.filter((x) => x.id !== a.id);
+      pintar();
+    } else if (d.editarPuesto) {
+      editarPuesto(puestos.find((x) => x.id === Number(d.editarPuesto)));
+    } else if (d.borrarPuesto) {
+      const p = puestos.find((x) => x.id === Number(d.borrarPuesto));
+      if (!p) return;
+      const n = asignaciones.filter((a) => a.puesto_id === p.id).length;
+      if (!confirm(`¿Eliminar el puesto «${p.nombre}» (${p.seccion})?${n ? `\nSe quitarán ${n} hermanos asignados.` : ''}`)) return;
+      const { error } = await supabase.from('puestos').delete().eq('id', p.id);
+      if (error) return aviso(traducirError(error), 'error');
+      aviso('Puesto eliminado');
+      cargarSalida();
+    }
+  });
+
+  buscar.addEventListener('input', pintar);
+  soloVacantes.addEventListener('change', pintar);
+  document.getElementById('btn-imprimir')!.addEventListener('click', () => window.print());
+
+  document.getElementById('btn-exportar')!.addEventListener('click', () => {
+    if (!salida) return;
+    const filas: unknown[][] = [];
+    for (const p of puestos) {
+      const asig = asignaciones.filter((a) => a.puesto_id === p.id);
+      for (let i = 0; i < p.plazas; i++) {
+        const h = asig[i]?.hermanos;
+        filas.push([p.seccion, p.nombre, i + 1, h?.numero ?? '', h ? `${h.apellidos}, ${h.nombre}` : 'VACANTE',
+          h ? (pagados.has(h.id) ? 'Sí' : 'No') : '']);
+      }
+    }
+    descargarCSV(`cofradia-${salida.anio}.csv`, ['Sección', 'Puesto', 'Plaza', 'Nº hermano', 'Hermano', 'Cuota pagada'], filas);
+  });
+
+  // ------------------------------------------------------------------ inicio
+  (async () => {
+    const sesion = await requerirSesion();
+    editable = puedeEditar(sesion.rol, 'cofradia');
+    document.querySelectorAll<HTMLElement>('[data-editar]').forEach((el) => (el.hidden = !editable));
+    cargarSalidas();
+  })();
+</script>
+
+<style>
+  .cabecera-salida { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 1rem; }
+  .cubierto { min-width: 220px; text-align: right; }
+  .cubierto .progreso { margin: 0.4rem 0 0; }
+  :global(.progreso) { height: 10px; background: #eeece9; border-radius: 99px; overflow: hidden; }
+  :global(.progreso > div) { height: 100%; background: var(--granate); transition: width .3s; }
+
+  #puestos :global(.seccion) { margin-bottom: 1.5rem; break-inside: avoid; }
+  #puestos :global(.seccion h3) { margin-bottom: 0.5rem; font-size: 1.05rem; border-bottom: 2px solid var(--oro); display: inline-block; padding-bottom: 0.1rem; }
+  #puestos :global(.col-puesto) { width: 230px; }
+  #puestos :global(.fichas) { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+  #puestos :global(.ficha) { display: inline-flex; align-items: center; gap: 0.3rem; background: var(--granate-claro); color: var(--granate-osc); padding: 0.2rem 0.3rem 0.2rem 0.6rem; border-radius: 99px; font-size: 0.85rem; }
+  #puestos :global(.ficha small) { opacity: .65; font-variant-numeric: tabular-nums; }
+  #puestos :global(.ficha-aviso) { background: #fff4e0; color: #8a5300; box-shadow: inset 0 0 0 1px #f0c36d; }
+  #puestos :global(.quitar) { background: none; border: 0; cursor: pointer; color: inherit; font-size: 1rem; line-height: 1; padding: 0 0.3rem; border-radius: 50%; }
+  #puestos :global(.quitar:hover) { background: rgba(0,0,0,.08); }
+
+  .asignar { padding: 1.5rem; display: flex; flex-direction: column; gap: 0.75rem; }
+  .asignar h2 { margin: 0; }
+  .lista-hermanos { list-style: none; max-height: 50vh; overflow-y: auto; border: 1px solid var(--borde); border-radius: 8px; }
+  .lista-hermanos :global(li) { border-bottom: 1px solid var(--borde); }
+  .lista-hermanos :global(li:last-child) { border-bottom: 0; }
+  .lista-hermanos :global(button) { width: 100%; display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; background: none; border: 0; padding: 0.55rem 0.75rem; text-align: left; font: inherit; cursor: pointer; color: inherit; }
+  .lista-hermanos :global(button:hover:not(:disabled)) { background: var(--granate-claro); }
+  .lista-hermanos :global(button:disabled) { opacity: .5; cursor: default; }
+  .lista-hermanos :global(small) { color: var(--suave); font-variant-numeric: tabular-nums; }
+
+  @media (max-width: 640px) {
+    #puestos :global(.col-puesto) { width: 120px; }
+  }
+  @media print {
+    #puestos :global(.ficha) { background: none; box-shadow: none; padding: 0; }
+    #puestos :global(.ficha::after) { content: ';'; }
+    #puestos :global(table) { font-size: 11px; }
+  }
+</style>

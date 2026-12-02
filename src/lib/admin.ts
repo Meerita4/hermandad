@@ -1,0 +1,300 @@
+import { supabase, supabaseConfigurado } from './supabase';
+
+export type Rol = 'admin' | 'secretaria' | 'tesoreria' | 'diputado' | 'lectura';
+
+export interface Sesion {
+  email: string;
+  nombre: string;
+  rol: Rol;
+}
+
+export const ROLES: Record<Rol, string> = {
+  admin: 'Administrador',
+  secretaria: 'Secretaría',
+  tesoreria: 'Tesorería',
+  diputado: 'Diputado Mayor de Gobierno',
+  lectura: 'Solo lectura',
+};
+
+export type Area = 'hermanos' | 'cuotas' | 'cofradia' | 'junta';
+
+/** Quién puede MODIFICAR cada área (la base de datos aplica lo mismo con RLS). */
+const ESCRITURA: Record<Area, Rol[]> = {
+  hermanos: ['admin', 'secretaria'],
+  cuotas: ['admin', 'tesoreria'],
+  cofradia: ['admin', 'diputado'],
+  junta: ['admin'],
+};
+
+export function puedeEditar(rol: Rol, area: Area): boolean {
+  return ESCRITURA[area].includes(rol);
+}
+
+/**
+ * Comprueba que hay sesión iniciada y que la persona pertenece a la junta.
+ * Si no, redirige al login. Devuelve los datos de la sesión.
+ */
+export async function requerirSesion(soloAdmin = false): Promise<Sesion> {
+  if (!supabaseConfigurado) {
+    mostrarError('Falta configurar Supabase (PUBLIC_SUPABASE_URL y PUBLIC_SUPABASE_ANON_KEY).');
+    return detener(); // Supabase no configurado
+  }
+
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) {
+    irAlLogin();
+    return detener(); // Sin sesión
+  }
+
+  // Valida el token contra el servidor (no solo lo guardado en el navegador)
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) {
+    await supabase.auth.signOut();
+    irAlLogin();
+    return detener(); // Sesión no válida
+  }
+
+  const { data: rol } = await supabase.rpc('mi_rol');
+  if (!rol) {
+    await supabase.auth.signOut();
+    irAlLogin('sin-acceso');
+    return detener(); // Sin acceso
+  }
+
+  const email = userData.user.email ?? '';
+  const { data: fila } = await supabase.from('junta').select('nombre').eq('email', email.toLowerCase()).maybeSingle();
+
+  if (soloAdmin && rol !== 'admin') {
+    location.replace('/admin');
+    return detener(); // Solo admin
+  }
+
+  // Si se cierra la sesión en otra pestaña, salir también aquí
+  supabase.auth.onAuthStateChange((evento) => {
+    if (evento === 'SIGNED_OUT') irAlLogin();
+  });
+
+  const sesion: Sesion = { email, nombre: fila?.nombre ?? email, rol: rol as Rol };
+  pintarCabecera(sesion);
+  document.body.classList.add('listo');
+  return sesion;
+}
+
+/** Detiene la página mientras el navegador redirige (la promesa nunca se resuelve). */
+function detener(): Promise<never> {
+  return new Promise(() => {});
+}
+
+function irAlLogin(motivo?: string) {
+  const destino = location.pathname + location.search;
+  const params = new URLSearchParams({ volver: destino });
+  if (motivo) params.set('motivo', motivo);
+  location.replace(`/admin/login?${params}`);
+}
+
+function pintarCabecera(s: Sesion) {
+  const nombre = document.getElementById('usuario-nombre');
+  const rol = document.getElementById('usuario-rol');
+  if (nombre) nombre.textContent = s.nombre;
+  if (rol) rol.textContent = ROLES[s.rol];
+  document.querySelectorAll<HTMLElement>('[data-solo-admin]').forEach((el) => {
+    el.hidden = s.rol !== 'admin';
+  });
+  document.getElementById('btn-salir')?.addEventListener('click', async () => {
+    await supabase.auth.signOut();
+    location.replace('/admin/login');
+  });
+}
+
+// ---------------------------------------------------------------------
+// Utilidades
+// ---------------------------------------------------------------------
+
+/** Escapa texto para insertarlo en HTML de forma segura (evita XSS). */
+export function esc(valor: unknown): string {
+  return String(valor ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function $(selector: string, raiz: ParentNode = document): HTMLElement {
+  const el = raiz.querySelector<HTMLElement>(selector);
+  if (!el) throw new Error(`No existe ${selector}`);
+  return el;
+}
+
+export function fecha(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const [a, m, d] = iso.slice(0, 10).split('-');
+  return `${d}/${m}/${a}`;
+}
+
+export function euros(n: number | string | null | undefined): string {
+  return Number(n ?? 0).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+}
+
+export function nombreCompleto(h: { nombre: string; apellidos: string }): string {
+  return `${h.apellidos}, ${h.nombre}`;
+}
+
+/** Quita tildes y pasa a minúsculas, para búsquedas. */
+export function normalizar(t: string): string {
+  return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+let temporizadorAviso: ReturnType<typeof setTimeout> | undefined;
+
+export function aviso(texto: string, tipo: 'ok' | 'error' = 'ok') {
+  let el = document.getElementById('aviso');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'aviso';
+    el.setAttribute('role', 'status');
+    document.body.appendChild(el);
+  }
+  el.textContent = texto;
+  el.className = `aviso aviso-${tipo} visible`;
+  clearTimeout(temporizadorAviso);
+  temporizadorAviso = setTimeout(() => el!.classList.remove('visible'), tipo === 'error' ? 6000 : 3000);
+}
+
+export function mostrarError(texto: string) {
+  aviso(texto, 'error');
+}
+
+/** Traduce los errores más comunes de Supabase/PostgreSQL. */
+export function traducirError(e: { message?: string; code?: string } | null): string {
+  if (!e) return 'Error desconocido';
+  if (e.code === '23505') return 'Ya existe un registro con ese valor (duplicado).';
+  if (e.code === '42501') return 'No tienes permiso para hacer esto.';
+  if (e.code === '23503') return 'No se puede: hay datos relacionados.';
+  return e.message ?? 'Error desconocido';
+}
+
+/** Descarga todas las filas de una consulta (Supabase limita a 1000 por petición). */
+export async function traerTodo<T>(
+  consulta: (desde: number, hasta: number) => PromiseLike<{ data: T[] | null; error: any }>,
+): Promise<T[]> {
+  const paso = 1000;
+  const filas: T[] = [];
+  for (let desde = 0; ; desde += paso) {
+    const { data, error } = await consulta(desde, desde + paso - 1);
+    if (error) throw error;
+    filas.push(...(data ?? []));
+    if (!data || data.length < paso) break;
+  }
+  return filas;
+}
+
+/** Genera y descarga un CSV que se abre bien en Excel (separador ; y BOM). */
+export function descargarCSV(nombreArchivo: string, cabeceras: string[], filas: unknown[][]) {
+  const celda = (v: unknown) => {
+    let s = String(v ?? '');
+    // Evita inyección de fórmulas al abrir en Excel
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+    return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const texto = [cabeceras, ...filas].map((f) => f.map(celda).join(';')).join('\r\n');
+  const blob = new Blob(['﻿' + texto], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = nombreArchivo;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/** Lee un CSV (separado por ; o ,) y devuelve filas como objetos con las cabeceras en minúscula. */
+export function leerCSV(texto: string): Record<string, string>[] {
+  texto = texto.replace(/^﻿/, '');
+  const primeraLinea = texto.split(/\r?\n/, 1)[0] ?? '';
+  const sep = (primeraLinea.match(/;/g)?.length ?? 0) >= (primeraLinea.match(/,/g)?.length ?? 0) ? ';' : ',';
+
+  const filas: string[][] = [];
+  let fila: string[] = [];
+  let campo = '';
+  let comillas = false;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    if (comillas) {
+      if (c === '"' && texto[i + 1] === '"') { campo += '"'; i++; }
+      else if (c === '"') comillas = false;
+      else campo += c;
+    } else if (c === '"') comillas = true;
+    else if (c === sep) { fila.push(campo); campo = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && texto[i + 1] === '\n') i++;
+      fila.push(campo); filas.push(fila); fila = []; campo = '';
+    } else campo += c;
+  }
+  if (campo || fila.length) { fila.push(campo); filas.push(fila); }
+
+  const [cab, ...resto] = filas.filter((f) => f.some((c) => c.trim()));
+  if (!cab) return [];
+  const claves = cab.map((c) => normalizar(c.trim()).replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, ''));
+  return resto.map((f) => Object.fromEntries(claves.map((k, i) => [k, (f[i] ?? '').trim()])));
+}
+
+/** Convierte dd/mm/aaaa o aaaa-mm-dd a aaaa-mm-dd (o null). */
+export function aFechaISO(t: string | undefined): string | null {
+  if (!t) return null;
+  const iso = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (iso) return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+  const es = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/);
+  if (es) {
+    const a = es[3].length === 2 ? `19${es[3]}` : es[3];
+    return `${a}-${es[2].padStart(2, '0')}-${es[1].padStart(2, '0')}`;
+  }
+  return null;
+}
+
+/** Abre un <dialog> y resuelve con los datos del formulario al guardar, o null al cancelar. */
+export function abrirDialogo(dialogo: HTMLDialogElement): Promise<FormData | null> {
+  const form = dialogo.querySelector('form')!;
+  return new Promise((resolver) => {
+    const alCerrar = () => {
+      form.removeEventListener('submit', alEnviar);
+      dialogo.removeEventListener('close', alCerrar);
+      resolver(null);
+    };
+    const alEnviar = (ev: SubmitEvent) => {
+      ev.preventDefault();
+      form.removeEventListener('submit', alEnviar);
+      dialogo.removeEventListener('close', alCerrar);
+      const datos = new FormData(form);
+      dialogo.close();
+      resolver(datos);
+    };
+    form.addEventListener('submit', alEnviar);
+    dialogo.addEventListener('close', alCerrar);
+    dialogo.querySelectorAll<HTMLButtonElement>('[data-cerrar]').forEach((b) => (b.onclick = () => dialogo.close()));
+    dialogo.showModal();
+  });
+}
+
+/** Rellena los campos de un formulario a partir de un objeto. */
+export function rellenarFormulario(form: HTMLFormElement, datos: Record<string, any>) {
+  form.reset();
+  for (const el of Array.from(form.elements) as HTMLInputElement[]) {
+    if (!el.name || !(el.name in datos)) continue;
+    const v = datos[el.name];
+    if (el.type === 'checkbox') el.checked = Boolean(v);
+    else el.value = v ?? '';
+  }
+}
+
+/** Convierte FormData a objeto: '' → null, checkboxes → boolean. */
+export function formularioAObjeto(form: HTMLFormElement, datos: FormData): Record<string, any> {
+  const obj: Record<string, any> = {};
+  for (const el of Array.from(form.elements) as HTMLInputElement[]) {
+    if (!el.name || el.name.startsWith('_')) continue;
+    if (el.type === 'checkbox') obj[el.name] = el.checked;
+    else {
+      const v = String(datos.get(el.name) ?? '').trim();
+      obj[el.name] = v === '' ? null : el.type === 'number' ? Number(v) : v;
+    }
+  }
+  return obj;
+}

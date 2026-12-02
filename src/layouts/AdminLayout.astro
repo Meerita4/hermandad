@@ -1,0 +1,231 @@
+---
+import escudo from '../images/escudo.png';
+
+interface Props {
+  title: string;
+  activo?: 'inicio' | 'hermanos' | 'cuotas' | 'cofradia' | 'junta' | 'cuenta';
+  publico?: boolean; // páginas sin menú (login)
+}
+
+const { title, activo, publico = false } = Astro.props;
+
+const menu = [
+  { id: 'inicio', nombre: 'Inicio', href: '/admin' },
+  { id: 'hermanos', nombre: 'Hermanos', href: '/admin/hermanos' },
+  { id: 'cuotas', nombre: 'Cuotas', href: '/admin/cuotas' },
+  { id: 'cofradia', nombre: 'Cofradía', href: '/admin/cofradia' },
+  { id: 'junta', nombre: 'Junta y registro', href: '/admin/junta', soloAdmin: true },
+  { id: 'cuenta', nombre: 'Mi cuenta', href: '/admin/cuenta' },
+];
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="referrer" content="no-referrer" />
+    <title>{title} · Panel de la Hermandad</title>
+    <link rel="icon" type="image/png" href="/images/escudo.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body class:list={[{ publico }]}>
+    {publico ? (
+      <slot />
+    ) : (
+      <div class="admin">
+        <aside class="lateral">
+          <a href="/admin" class="marca">
+            <img src={escudo.src} alt="" width="40" height="40" />
+            <span>Panel de la Hermandad</span>
+          </a>
+          <button class="menu-movil" aria-label="Menú" aria-expanded="false">☰</button>
+          <nav>
+            {menu.map((m) => (
+              <a href={m.href} class:list={[{ activo: m.id === activo }]} data-solo-admin={m.soloAdmin ? '' : undefined} hidden={m.soloAdmin}>
+                {m.nombre}
+              </a>
+            ))}
+          </nav>
+          <div class="usuario">
+            <strong id="usuario-nombre"></strong>
+            <small id="usuario-rol"></small>
+            <button id="btn-salir" class="btn btn-sec btn-peq">Cerrar sesión</button>
+            <a href="/" class="volver-web">← Volver a la web</a>
+          </div>
+        </aside>
+        <main class="contenido">
+          <div class="cargando" aria-live="polite">Comprobando acceso…</div>
+          <div class="pagina">
+            <slot />
+          </div>
+        </main>
+      </div>
+    )}
+    <script>
+      const btn = document.querySelector<HTMLButtonElement>('.menu-movil');
+      btn?.addEventListener('click', () => {
+        const abierto = document.body.classList.toggle('menu-abierto');
+        btn.setAttribute('aria-expanded', String(abierto));
+      });
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  :root {
+    --granate: #800020;
+    --granate-osc: #5c0017;
+    --granate-claro: #f6e9ec;
+    --oro: #b8963e;
+    --texto: #1d1d1f;
+    --suave: #6b6b70;
+    --borde: #e3e1de;
+    --fondo: #f7f5f2;
+    --blanco: #ffffff;
+    --verde: #1f7a3d;
+    --verde-claro: #e5f4ea;
+    --rojo: #b42318;
+    --rojo-claro: #fdecea;
+    --radio: 10px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    background: var(--fondo);
+    color: var(--texto);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  h1, h2, h3 { font-family: 'Cinzel', serif; color: var(--granate); font-weight: 600; }
+  h1 { font-size: 1.7rem; margin-bottom: 0.25rem; }
+  h2 { font-size: 1.2rem; margin: 1.5rem 0 0.75rem; }
+  h3 { font-size: 1rem; }
+  a { color: var(--granate); }
+
+  /* ---------- estructura ---------- */
+  .admin { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+
+  .lateral {
+    background: var(--granate-osc);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    padding: 1.25rem 1rem;
+    gap: 1.5rem;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
+  .marca { display: flex; align-items: center; gap: 0.6rem; color: #fff; text-decoration: none; font-family: 'Cinzel', serif; font-weight: 700; font-size: 0.95rem; line-height: 1.2; }
+  .marca img { border-radius: 6px; background: #fff; }
+  .lateral nav { display: flex; flex-direction: column; gap: 0.2rem; flex: 1; }
+  .lateral nav a { color: rgba(255,255,255,.85); text-decoration: none; padding: 0.55rem 0.75rem; border-radius: 8px; }
+  .lateral nav a:hover { background: rgba(255,255,255,.08); color: #fff; }
+  .lateral nav a.activo { background: rgba(255,255,255,.15); color: #fff; font-weight: 600; }
+  .usuario { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.85rem; border-top: 1px solid rgba(255,255,255,.15); padding-top: 1rem; }
+  .usuario small { color: var(--oro); }
+  .usuario .btn { margin-top: 0.4rem; }
+  .volver-web { color: rgba(255,255,255,.7); font-size: 0.8rem; text-decoration: none; }
+  .menu-movil { display: none; }
+
+  .contenido { padding: 2rem 2.5rem; min-width: 0; }
+  .pagina { display: none; }
+  body.listo .pagina { display: block; }
+  body.listo .cargando { display: none; }
+  .cargando { color: var(--suave); padding: 3rem 0; text-align: center; }
+  .subtitulo { color: var(--suave); margin-bottom: 1.5rem; }
+
+  @media (max-width: 860px) {
+    .admin { grid-template-columns: 1fr; }
+    .lateral { position: sticky; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 0.75rem 1rem; z-index: 20; gap: 0.5rem; }
+    .marca { flex: 1; }
+    .menu-movil { display: block; background: none; border: 0; color: #fff; font-size: 1.5rem; cursor: pointer; }
+    .lateral nav, .usuario { display: none; width: 100%; }
+    body.menu-abierto .lateral nav, body.menu-abierto .usuario { display: flex; }
+    .contenido { padding: 1.25rem 1rem; }
+  }
+
+  /* ---------- componentes ---------- */
+  .tarjeta { background: var(--blanco); border: 1px solid var(--borde); border-radius: var(--radio); padding: 1.25rem; }
+  .rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+  .dato { font-size: 1.9rem; font-weight: 700; color: var(--granate); font-family: 'Cinzel', serif; }
+  .dato-etq { color: var(--suave); font-size: 0.85rem; }
+
+  .barra { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-bottom: 1rem; }
+  .barra .crece { flex: 1; min-width: 200px; }
+  .barra select:not(.crece), .barra input:not(.crece):not([type='checkbox']) { width: auto; max-width: 100%; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
+    border: 1px solid var(--granate); background: var(--granate); color: #fff;
+    padding: 0.5rem 0.95rem; border-radius: 8px; font: inherit; font-weight: 600;
+    cursor: pointer; text-decoration: none; white-space: nowrap;
+  }
+  .btn:hover { background: var(--granate-osc); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-sec { background: var(--blanco); color: var(--granate); }
+  .btn-sec:hover { background: var(--granate-claro); }
+  .lateral .btn-sec { background: transparent; color: #fff; border-color: rgba(255,255,255,.4); }
+  .btn-peligro { background: var(--blanco); color: var(--rojo); border-color: var(--rojo); }
+  .btn-peligro:hover { background: var(--rojo-claro); }
+  .btn-peq { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
+  .btn-icono { background: none; border: 0; cursor: pointer; color: var(--suave); padding: 0.2rem 0.4rem; border-radius: 6px; font-size: 1rem; }
+  .btn-icono:hover { background: var(--granate-claro); color: var(--granate); }
+
+  input, select, textarea {
+    font: inherit; padding: 0.5rem 0.65rem; border: 1px solid var(--borde);
+    border-radius: 8px; background: var(--blanco); color: var(--texto); width: 100%;
+  }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--granate); outline-offset: -1px; border-color: transparent; }
+  input[type='checkbox'] { width: auto; accent-color: var(--granate); }
+  label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85rem; color: var(--suave); font-weight: 500; }
+  label.check { flex-direction: row; align-items: center; gap: 0.5rem; color: var(--texto); }
+  .campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.85rem; }
+  .campos .ancho { grid-column: 1 / -1; }
+
+  .tabla-env { overflow-x: auto; background: var(--blanco); border: 1px solid var(--borde); border-radius: var(--radio); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--borde); vertical-align: middle; }
+  th { background: #faf9f7; font-weight: 600; color: var(--suave); font-size: 0.8rem; text-transform: uppercase; letter-spacing: .03em; position: sticky; top: 0; }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: #fcfbfa; }
+  td.acciones { text-align: right; white-space: nowrap; }
+  .vacio { text-align: center; color: var(--suave); padding: 2rem; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .etiqueta { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 99px; font-size: 0.78rem; font-weight: 600; }
+  .etq-ok { background: var(--verde-claro); color: var(--verde); }
+  .etq-no { background: var(--rojo-claro); color: var(--rojo); }
+  .etq-neutra { background: #eeece9; color: var(--suave); }
+
+  dialog { border: 0; border-radius: 14px; padding: 0; width: min(680px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  dialog::backdrop { background: rgba(30, 10, 15, .45); }
+  dialog form { padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
+  dialog h2 { margin: 0; }
+  .dialogo-pie { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem; }
+
+  .aviso {
+    position: fixed; bottom: 1.25rem; left: 50%; transform: translate(-50%, 150%);
+    background: var(--texto); color: #fff; padding: 0.7rem 1.2rem; border-radius: 10px;
+    box-shadow: 0 8px 30px rgba(0,0,0,.2); transition: transform .25s ease; z-index: 1000; max-width: calc(100vw - 2rem);
+  }
+  .aviso.visible { transform: translate(-50%, 0); }
+  .aviso-error { background: var(--rojo); }
+
+  .ayuda { font-size: 0.85rem; color: var(--suave); }
+
+  @media print {
+    .lateral, .barra, .no-imprimir, .acciones, .aviso { display: none !important; }
+    .admin { display: block; }
+    .contenido { padding: 0; }
+    body { background: #fff; }
+    .tarjeta, .tabla-env { border: 0; }
+  }
+</style>
