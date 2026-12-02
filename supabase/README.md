@@ -21,7 +21,7 @@ En **Authentication**:
    - ✅ *Confirm email*
 2. **URL Configuration**:
    - *Site URL*: `https://www.hermandaddesantaangela.com/admin/cuenta`
-   - *Redirect URLs*: añade `https://www.hermandaddesantaangela.com/admin/cuenta` y, para probar las vistas previas de Vercel, `https://*.vercel.app/admin/cuenta`.
+   - *Redirect URLs*: añade `https://www.hermandaddesantaangela.com/admin/cuenta`. Para probar una vista previa de Vercel, añade su dirección exacta (`https://<tu-preview>.vercel.app/admin/cuenta`). **No uses comodines como `*.vercel.app`**: cualquiera puede crear una web en vercel.app y recibir allí los enlaces de acceso.
 3. (Opcional) **Emails → Templates**: traduce al español los correos de *Invite user* y *Reset password*.
 
 ## 3. Darte de alta como administrador
