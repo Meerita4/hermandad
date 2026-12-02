@@ -1,0 +1,145 @@
+---
+import type { Noticia } from '../data/noticias';
+
+interface Props {
+  noticias: Noticia[];
+}
+
+const { noticias } = Astro.props;
+---
+
+{noticias.length > 0 ? (
+  <div class="noticias-grid">
+    {noticias.map((n) => (
+      <a href={`/noticias/${n.slug}`} class="noticia-card-link">
+        <article class="noticia-card">
+          <div class="noticia-imagen">
+            <img
+              src={n.imagen}
+              alt={n.alt}
+              loading="lazy"
+              style={n.posicionImagen ? `object-position: ${n.posicionImagen};` : undefined}
+            />
+          </div>
+          <div class="noticia-fecha">{n.fecha}</div>
+          <h3>{n.titulo}</h3>
+          <p>{n.resumen}</p>
+        </article>
+      </a>
+    ))}
+  </div>
+) : (
+  <p class="sin-noticias">Próximamente publicaremos nuevas noticias de la Hermandad.</p>
+)}
+
+<style>
+  .noticias-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2rem;
+  }
+
+  .noticia-card-link {
+    text-decoration: none;
+    color: inherit;
+    display: block;
+  }
+
+  .noticia-card {
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    transition: transform 0.3s, box-shadow 0.3s;
+    overflow: hidden;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .noticia-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  }
+
+  .noticia-imagen {
+    width: 100%;
+    height: 200px;
+    overflow: hidden;
+  }
+
+  .noticia-imagen img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .noticia-fecha {
+    color: #666;
+    font-size: 0.9rem;
+    margin-bottom: 0.5rem;
+    padding: 1rem 1.5rem 0;
+  }
+
+  .noticia-card h3 {
+    font-family: 'Cinzel', serif;
+    font-size: 1.5rem;
+    margin-bottom: 1rem;
+    color: #333;
+    padding: 0 1.5rem;
+  }
+
+  .noticia-card p {
+    color: #666;
+    line-height: 1.6;
+    margin-bottom: 1rem;
+    padding: 0 1.5rem 1.5rem;
+    flex-grow: 1;
+  }
+
+  .sin-noticias {
+    text-align: center;
+    color: #666;
+    font-size: 1.05rem;
+    padding: 2.5rem 1rem;
+    background: #faf7f7;
+    border-radius: 8px;
+  }
+
+  @media (max-width: 960px) {
+    .noticias-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media (max-width: 768px) {
+    .noticias-grid {
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+    }
+
+    .noticia-card h3 {
+      font-size: 1.2rem;
+    }
+
+    .noticia-imagen {
+      height: 180px;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .noticia-fecha {
+      font-size: 0.8rem;
+      padding: 0.75rem 1rem 0;
+    }
+
+    .noticia-card h3 {
+      font-size: 1.1rem;
+      padding: 0 1rem;
+    }
+
+    .noticia-card p {
+      font-size: 0.9rem;
+      padding: 0 1rem 1rem;
+    }
+  }
+</style>

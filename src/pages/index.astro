@@ -1,5 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import NoticiasGrid from '../components/NoticiasGrid.astro';
+import { noticiasOrdenadas, NOTICIAS_EN_INICIO } from '../data/noticias';
 ---
 
 <Layout 
@@ -38,72 +40,12 @@ import Layout from '../layouts/Layout.astro';
 
     <section class="noticias-section">
       <h2>Últimas Noticias de la Hermandad</h2>
-      <div class="noticias-grid">
-        <a href="/noticias/cabildo-elecciones" class="noticia-card-link">
-          <article class="noticia-card">
-            <div class="noticia-imagen">
-              <img src="/images/elecciones.jpeg" alt="Cabildo General Extraordinario">
-              <span>Cabildo General Extraordinario de Elecciones</span>
-            </div>
-            <div class="noticia-fecha">28 de abril de 2026</div>
-            <h3>Cabildo General Extraordinario de Elecciones</h3>
-            <p>Convocatoria de Cabildo General Extraordinario de Elecciones el 29 de mayo. Candidatura a Hermano Mayor: N.H.D. Jaime Buzón Ibáñez.</p>
-          </article>
-        </a>
-        <a href="/noticias/papeletas-de-sitio" class="noticia-card-link">
-          <article class="noticia-card">
-            <div class="noticia-imagen">
-              <img src="/images/papeletas.jpeg" alt="Reparto de Papeletas de Sitio">
-            </div>
-            <div class="noticia-fecha">9 de marzo de 2026</div>
-            <h3>Reparto de Papeletas de Sitio</h3>
-            <p>Comienza el reparto de papeletas de sitio para la Estación de Penitencia. Infórmate de los requisitos y horarios.</p>
-          </article>
-        </a>
-        <a href="/noticias/cartel-ego-sum-lux-mundi" class="noticia-card-link">
-          <article class="noticia-card">
-            <div class="noticia-imagen">
-              <img src="/images/cartel.jpeg" alt="Cartel Ego Sum Lux Mundi 2026" style="object-position: center 5%;">
-            </div>
-            <div class="noticia-fecha">8 de marzo de 2026</div>
-            <h3>Cartel Ego Sum Lux Mundi 2026</h3>
-            <p>Presentamos el cartel «Ego Sum Lux Mundi» que anunciará los cultos y la Estación de Penitencia del presente año 2026.</p>
-          </article>
-        </a>
-      </div>
-
-      <div class="noticias-grid noticias-grid-centered">
-        <a href="/noticias/noticia-ejemplo-1" class="noticia-card-link">
-          <article class="noticia-card">
-            <div class="noticia-imagen">
-              <img src="/images/CabildoGeneral.jpeg" alt="Cabildo General Extraordinario">
-            </div>
-            <div class="noticia-fecha">20 de febrero de 2026</div>
-            <h3>Cabildo General Extraordinario</h3>
-            <p>Contenido de ejemplo para otra noticia. Puedes duplicar estas tarjetas para añadir más noticias.</p>
-          </article>
-        </a>
-        <a href="/noticias/noticia-ejemplo-2" class="noticia-card-link">
-          <article class="noticia-card">
-            <div class="noticia-imagen">
-              <img src="/images/triduo.jpeg" alt="Solemne Triduo">
-            </div>
-            <div class="noticia-fecha">18, 19 y 20 de febrero de 2026</div>
-            <h3>Solemne Triduo</h3>
-            <p>Solemne Triduo en honor a nuestros Sagrados Titulares en la Parroquia de Santa Ángela y San Antonio Abad.</p>
-          </article>
-        </a>
-        <a href="/noticias/decreto-hermandad" class="noticia-card-link">
-          <article class="noticia-card">
-            <div class="noticia-imagen">
-              <img src="/images/decreto.jpeg" alt="Decreto">
-            </div>
-            <div class="noticia-fecha">23 de noviembre de 2025</div>
-            <h3>Decreto de Hermandad</h3>
-            <p>Elevación a Hermandad de Penitencia</p>
-          </article>
-        </a>
-      </div>
+      <NoticiasGrid noticias={noticiasOrdenadas.slice(0, NOTICIAS_EN_INICIO)} />
+      {noticiasOrdenadas.length > 0 && (
+        <div class="ver-todas">
+          <a href="/noticias" class="btn-ver-todas">Ver todas las noticias</a>
+        </div>
+      )}
     </section>
   </main>
 </Layout>
@@ -185,97 +127,26 @@ import Layout from '../layouts/Layout.astro';
     color: #333;
   }
 
-  .noticias-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: 2rem;
-  }
-
-  .noticias-grid-centered {
-    margin-top: 2rem;
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  .noticia-card-link {
-    text-decoration: none;
-    color: inherit;
-    display: block;
-  }
-
-  .noticia-card {
-    background: white;
-    border-radius: 8px;
-    padding: 0;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    transition: transform 0.3s, box-shadow 0.3s;
-    overflow: hidden;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .noticia-card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  }
-
-  .noticia-card .noticia-imagen {
-    width: 100%;
-    height: 200px;
-    overflow: hidden;
-  }
-
-  .noticia-card .noticia-imagen img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  .noticia-card .noticia-imagen-placeholder {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #f0e8e8;
-    color: #8B0000;
-    font-family: 'Cinzel', serif;
-    font-size: 0.95rem;
-    font-weight: 600;
+  .ver-todas {
     text-align: center;
-    padding: 1rem;
+    margin-top: 2.5rem;
   }
 
-  .noticia-fecha {
-    color: #666;
-    font-size: 0.9rem;
-    margin-bottom: 0.5rem;
-    padding: 1rem 1.5rem 0;
-  }
-
-  .noticia-card h3 {
+  .btn-ver-todas {
+    display: inline-block;
     font-family: 'Cinzel', serif;
-    font-size: 1.5rem;
-    margin-bottom: 1rem;
-    color: #333;
-    padding: 0 1.5rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: #800020;
+    border: 2px solid #800020;
+    padding: 0.75rem 2rem;
+    border-radius: 6px;
+    transition: background-color 0.2s, color 0.2s;
   }
 
-  .noticia-card p {
-    color: #666;
-    line-height: 1.6;
-    margin-bottom: 1rem;
-    padding: 0 1.5rem 1.5rem;
-    flex-grow: 1;
-  }
-
-  .noticia-link {
-    color: #0066cc;
-    text-decoration: none;
-    font-weight: 500;
-    transition: color 0.3s;
-  }
-
-  .noticia-link:hover {
-    color: #004499;
+  .btn-ver-todas:hover {
+    background-color: #800020;
+    color: #fff;
   }
 
   @media (max-width: 768px) {
@@ -293,18 +164,8 @@ import Layout from '../layouts/Layout.astro';
       margin-bottom: 2rem;
     }
 
-    .noticias-grid {
-      grid-template-columns: 1fr;
-      gap: 1.5rem;
-    }
 
-    .noticia-card h3 {
-      font-size: 1.2rem;
-    }
 
-    .noticia-card .noticia-imagen {
-      height: 180px;
-    }
   }
 
   @media (max-width: 480px) {
@@ -325,20 +186,8 @@ import Layout from '../layouts/Layout.astro';
       font-size: 1.4rem;
     }
 
-    .noticia-fecha {
-      font-size: 0.8rem;
-      padding: 0.75rem 1rem 0;
-    }
 
-    .noticia-card h3 {
-      font-size: 1.1rem;
-      padding: 0 1rem;
-    }
 
-    .noticia-card p {
-      font-size: 0.9rem;
-      padding: 0 1rem 1rem;
-    }
   }
 </style>
 
