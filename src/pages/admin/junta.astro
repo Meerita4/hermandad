@@ -1,0 +1,180 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+---
+
+<AdminLayout title="Junta y registro" activo="junta">
+  <h1>Junta y registro de cambios</h1>
+  <p class="subtitulo">Quién tiene acceso al panel y qué se ha modificado</p>
+
+  <h2>Accesos al panel</h2>
+  <div class="barra">
+    <button class="btn" id="btn-nuevo">+ Dar acceso</button>
+  </div>
+  <div class="tabla-env">
+    <table>
+      <thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Estado</th><th></th></tr></thead>
+      <tbody id="tabla-junta"><tr><td colspan="5" class="vacio">Cargando…</td></tr></tbody>
+    </table>
+  </div>
+
+  <details class="tarjeta ayuda" style="margin-top:1rem">
+    <summary><strong>¿Cómo doy acceso a alguien?</strong></summary>
+    <ol style="padding-left:1.2rem;margin-top:.5rem;display:flex;flex-direction:column;gap:.35rem">
+      <li>Pulsa <strong>«+ Dar acceso»</strong> y pon su email, nombre y rol.</li>
+      <li>En <strong>Supabase → Authentication → Users → Invite user</strong>, invita a ese mismo email.</li>
+      <li>Le llegará un correo; al pulsar el enlace podrá crear su contraseña y entrar.</li>
+    </ol>
+    <p style="margin-top:.5rem"><strong>Roles:</strong> <em>Secretaría</em> gestiona hermanos · <em>Tesorería</em> gestiona cuotas ·
+      <em>Diputado Mayor de Gobierno</em> organiza la cofradía · <em>Solo lectura</em> puede consultar pero no modificar ·
+      <em>Administrador</em> puede hacerlo todo y gestionar los accesos. Todos los roles pueden consultar todo.</p>
+    <p style="margin-top:.5rem">Para quitar el acceso a alguien basta con desactivarlo aquí.</p>
+  </details>
+
+  <h2>Registro de cambios</h2>
+  <div class="barra">
+    <select id="filtro-tabla" aria-label="Filtrar por sección">
+      <option value="">Todas las secciones</option>
+      <option value="hermanos">Hermanos</option>
+      <option value="cuotas">Cuotas</option>
+      <option value="salidas">Salidas</option>
+      <option value="puestos">Puestos</option>
+      <option value="asignaciones">Asignaciones</option>
+      <option value="junta">Junta</option>
+    </select>
+    <button class="btn btn-sec" id="btn-mas">Cargar más</button>
+  </div>
+  <div class="tabla-env">
+    <table>
+      <thead><tr><th>Fecha</th><th>Usuario</th><th>Sección</th><th>Acción</th><th>Detalle</th></tr></thead>
+      <tbody id="tabla-auditoria"><tr><td colspan="5" class="vacio">Cargando…</td></tr></tbody>
+    </table>
+  </div>
+
+  <dialog id="dialogo">
+    <form>
+      <h2 id="dialogo-titulo">Acceso</h2>
+      <div class="campos">
+        <label>Nombre * <input name="nombre" required maxlength="100" /></label>
+        <label>Email * <input type="email" name="email" required maxlength="150" /></label>
+        <label>Rol *
+          <select name="rol" required>
+            <option value="secretaria">Secretaría</option>
+            <option value="tesoreria">Tesorería</option>
+            <option value="diputado">Diputado Mayor de Gobierno</option>
+            <option value="lectura">Solo lectura</option>
+            <option value="admin">Administrador</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" name="activo" /> Acceso activo</label>
+      </div>
+      <div class="dialogo-pie">
+        <button type="button" class="btn btn-sec" data-cerrar>Cancelar</button>
+        <button type="submit" class="btn">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+</AdminLayout>
+
+<script>
+  import { supabase } from '../../lib/supabase';
+  import {
+    requerirSesion, ROLES, esc, aviso, traducirError, abrirDialogo, rellenarFormulario, formularioAObjeto, type Rol, type Sesion,
+  } from '../../lib/admin';
+
+  interface Miembro { id: number; email: string; nombre: string; rol: Rol; activo: boolean }
+  interface Registro { id: number; fecha: string; usuario_email: string | null; tabla: string; operacion: string; antes: any; despues: any }
+
+  let sesion: Sesion;
+  let junta: Miembro[] = [];
+  let registros: Registro[] = [];
+  const POR_PAGINA = 100;
+
+  const tablaJunta = document.getElementById('tabla-junta')!;
+  const tablaAud = document.getElementById('tabla-auditoria')!;
+  const filtroTabla = document.getElementById('filtro-tabla') as HTMLSelectElement;
+  const dialogo = document.getElementById('dialogo') as HTMLDialogElement;
+  const form = dialogo.querySelector('form')!;
+
+  async function cargarJunta() {
+    const { data, error } = await supabase.from('junta').select('*').order('activo', { ascending: false }).order('nombre');
+    if (error) return aviso(traducirError(error), 'error');
+    junta = data ?? [];
+    tablaJunta.innerHTML = junta.map((m) => `<tr>
+      <td>${esc(m.nombre)}</td>
+      <td>${esc(m.email)}</td>
+      <td>${esc(ROLES[m.rol])}</td>
+      <td>${m.activo ? '<span class="etiqueta etq-ok">Activo</span>' : '<span class="etiqueta etq-neutra">Desactivado</span>'}</td>
+      <td class="acciones"><button class="btn-icono" data-editar="${m.id}" title="Editar">✎</button></td>
+    </tr>`).join('') || '<tr><td colspan="5" class="vacio">Sin miembros</td></tr>';
+  }
+
+  async function editar(m?: Miembro) {
+    document.getElementById('dialogo-titulo')!.textContent = m ? 'Editar acceso' : 'Dar acceso';
+    rellenarFormulario(form, m ?? { rol: 'lectura', activo: true });
+    const datos = await abrirDialogo(dialogo);
+    if (!datos) return;
+    const obj = formularioAObjeto(form, datos);
+    obj.email = String(obj.email).toLowerCase();
+
+    if (m && m.email === sesion.email.toLowerCase() && (obj.rol !== 'admin' || !obj.activo)) {
+      if (!confirm('Vas a quitarte a ti mismo el rol de administrador. Si no hay otro administrador activo, nadie podrá gestionar los accesos. ¿Seguro?')) return;
+    }
+
+    const { error } = m
+      ? await supabase.from('junta').update(obj).eq('id', m.id)
+      : await supabase.from('junta').insert(obj);
+    if (error) return aviso(traducirError(error), 'error');
+    aviso(m ? 'Acceso actualizado' : 'Acceso creado. Ahora invítale desde Supabase → Authentication → Users.');
+    cargarJunta();
+  }
+
+  tablaJunta.addEventListener('click', (ev) => {
+    const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button[data-editar]');
+    if (btn) editar(junta.find((m) => m.id === Number(btn.dataset.editar)));
+  });
+  document.getElementById('btn-nuevo')!.addEventListener('click', () => editar());
+
+  // ---------------------------------------------------------------- auditoría
+  const ACCION: Record<string, string> = { INSERT: 'Alta', UPDATE: 'Modificación', DELETE: 'Borrado' };
+  const IGNORAR = new Set(['id', 'created_at', 'updated_at']);
+
+  function describir(r: Registro): string {
+    const d = r.despues ?? r.antes ?? {};
+    const quien = d.apellidos ? `${d.nombre} ${d.apellidos}` : d.nombre ?? (d.hermano_id ? `hermano #${d.hermano_id}` : '');
+    let texto = [quien, d.anio].filter(Boolean).join(' · ');
+    if (r.operacion === 'UPDATE' && r.antes && r.despues) {
+      const cambios = Object.keys(r.despues)
+        .filter((k) => !IGNORAR.has(k) && JSON.stringify(r.antes[k]) !== JSON.stringify(r.despues[k]))
+        .map((k) => `${k}: ${r.antes[k] ?? '—'} → ${r.despues[k] ?? '—'}`);
+      if (cambios.length) texto += ` — ${cambios.join(', ')}`;
+    }
+    return texto;
+  }
+
+  async function cargarAuditoria(anadir = false) {
+    let q = supabase.from('auditoria').select('id, fecha, usuario_email, tabla, operacion, antes, despues')
+      .order('id', { ascending: false }).limit(POR_PAGINA);
+    if (filtroTabla.value) q = q.eq('tabla', filtroTabla.value);
+    if (anadir && registros.length) q = q.lt('id', registros[registros.length - 1].id);
+    const { data, error } = await q;
+    if (error) return aviso(traducirError(error), 'error');
+    registros = anadir ? [...registros, ...(data ?? [])] : data ?? [];
+    (document.getElementById('btn-mas') as HTMLButtonElement).disabled = (data?.length ?? 0) < POR_PAGINA;
+    tablaAud.innerHTML = registros.map((r) => `<tr>
+      <td style="white-space:nowrap">${esc(new Date(r.fecha).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }))}</td>
+      <td>${esc(r.usuario_email ?? 'sistema')}</td>
+      <td>${esc(r.tabla)}</td>
+      <td>${esc(ACCION[r.operacion] ?? r.operacion)}</td>
+      <td class="ayuda">${esc(describir(r))}</td>
+    </tr>`).join('') || '<tr><td colspan="5" class="vacio">Sin cambios registrados</td></tr>';
+  }
+
+  filtroTabla.addEventListener('change', () => cargarAuditoria());
+  document.getElementById('btn-mas')!.addEventListener('click', () => cargarAuditoria(true));
+
+  (async () => {
+    sesion = await requerirSesion(true);
+    cargarJunta();
+    cargarAuditoria();
+  })();
+</script>

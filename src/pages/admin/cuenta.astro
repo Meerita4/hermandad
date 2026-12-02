@@ -1,0 +1,80 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+---
+
+<AdminLayout title="Mi cuenta" activo="cuenta">
+  <h1>Mi cuenta</h1>
+  <p class="subtitulo" id="cuenta-email"></p>
+
+  <div class="tarjeta" style="max-width:480px">
+    <h2 style="margin-top:0" id="titulo-pass">Cambiar contraseña</h2>
+    <p class="ayuda" id="ayuda-pass" style="margin-bottom:1rem">Usa al menos 10 caracteres. Mejor una frase que solo tú recuerdes.</p>
+    <form id="form-pass" style="display:flex;flex-direction:column;gap:.85rem">
+      <label>Nueva contraseña <input type="password" name="pass" minlength="10" autocomplete="new-password" required /></label>
+      <label>Repite la contraseña <input type="password" name="pass2" minlength="10" autocomplete="new-password" required /></label>
+      <button class="btn" type="submit">Guardar contraseña</button>
+    </form>
+  </div>
+  <!-- Se ejecuta antes que el cliente de Supabase limpie el enlace de la barra de direcciones -->
+  <script is:inline>window.__hashInicial = location.hash;</script>
+</AdminLayout>
+
+<script>
+  import { supabase, supabaseConfigurado } from '../../lib/supabase';
+  import { aviso, ROLES, type Rol } from '../../lib/admin';
+
+  // Esta página no exige estar en la Junta: aquí llegan también los enlaces de
+  // invitación y de "he olvidado mi contraseña" para crear la contraseña.
+  const vieneDeEnlace = /type=(invite|recovery|signup|magiclink)/.test((window as any).__hashInicial ?? location.hash);
+
+  (async () => {
+    if (!supabaseConfigurado) return aviso('Supabase no está configurado', 'error');
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) {
+      location.replace('/admin/login?volver=/admin/cuenta');
+      return;
+    }
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) {
+      location.replace('/admin/login?volver=/admin/cuenta');
+      return;
+    }
+
+    const { data: rol } = await supabase.rpc('mi_rol');
+    document.getElementById('usuario-nombre')!.textContent = u.user.email ?? '';
+    document.getElementById('usuario-rol')!.textContent = rol ? ROLES[rol as Rol] : 'Sin acceso al panel';
+    document.querySelectorAll<HTMLElement>('[data-solo-admin]').forEach((el) => (el.hidden = rol !== 'admin'));
+    document.getElementById('cuenta-email')!.textContent = `${u.user.email}${rol ? ` · ${ROLES[rol as Rol]}` : ''}`;
+    document.getElementById('btn-salir')?.addEventListener('click', async () => {
+      await supabase.auth.signOut();
+      location.replace('/admin/login');
+    });
+
+    if (vieneDeEnlace) {
+      document.getElementById('titulo-pass')!.textContent = 'Crea tu contraseña';
+      history.replaceState(null, '', location.pathname);
+    }
+    document.body.classList.add('listo');
+
+    const form = document.getElementById('form-pass') as HTMLFormElement;
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const d = new FormData(form);
+      const pass = String(d.get('pass'));
+      if (pass !== String(d.get('pass2'))) return aviso('Las contraseñas no coinciden', 'error');
+      const boton = form.querySelector('button')!;
+      boton.disabled = true;
+      const { error } = await supabase.auth.updateUser({ password: pass });
+      boton.disabled = false;
+      if (error) {
+        return aviso(error.message.includes('weak') || error.message.includes('characters')
+          ? 'La contraseña es demasiado débil. Usa una más larga.'
+          : error.message.includes('different') ? 'La nueva contraseña debe ser distinta de la anterior.'
+          : 'No se ha podido cambiar la contraseña.', 'error');
+      }
+      form.reset();
+      aviso('Contraseña guardada');
+      if (rol && vieneDeEnlace) setTimeout(() => location.replace('/admin'), 1200);
+    });
+  })();
+</script>

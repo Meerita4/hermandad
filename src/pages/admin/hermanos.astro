@@ -1,0 +1,248 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+---
+
+<AdminLayout title="Hermanos" activo="hermanos">
+  <h1>Hermanos</h1>
+  <p class="subtitulo" id="resumen">Censo de hermanos de la Hermandad</p>
+
+  <div class="barra">
+    <input class="crece" type="search" id="buscar" placeholder="Buscar por nombre, apellidos, DNI, nº, teléfono…" />
+    <select id="filtro" aria-label="Filtrar">
+      <option value="activos">Activos</option>
+      <option value="bajas">Bajas</option>
+      <option value="todos">Todos</option>
+    </select>
+    <button class="btn" id="btn-nuevo" data-editar hidden>+ Nuevo hermano</button>
+    <button class="btn btn-sec" id="btn-exportar">Exportar Excel</button>
+    <label class="btn btn-sec" data-editar hidden>
+      Importar CSV
+      <input type="file" id="importar" accept=".csv,text/csv" hidden />
+    </label>
+  </div>
+
+  <div class="tabla-env">
+    <table>
+      <thead>
+        <tr>
+          <th>Nº</th>
+          <th>Apellidos, Nombre</th>
+          <th>DNI</th>
+          <th>Teléfono</th>
+          <th>Alta</th>
+          <th id="th-cuota">Cuota</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="tabla"><tr><td colspan="7" class="vacio">Cargando…</td></tr></tbody>
+    </table>
+  </div>
+  <p class="ayuda" style="margin-top:.75rem">
+    Para importar: guarda tu Excel como CSV con columnas como
+    <code>numero; nombre; apellidos; dni; fecha_nacimiento; fecha_alta; telefono; email; direccion; localidad; codigo_postal</code>.
+    Las fechas pueden ir como dd/mm/aaaa.
+  </p>
+
+  <dialog id="dialogo">
+    <form>
+      <h2 id="dialogo-titulo">Hermano</h2>
+      <div class="campos">
+        <label>Nº de hermano <input type="number" name="numero" min="1" /></label>
+        <label>Nombre * <input name="nombre" required maxlength="100" /></label>
+        <label>Apellidos * <input name="apellidos" required maxlength="150" /></label>
+        <label>DNI <input name="dni" maxlength="20" /></label>
+        <label>Fecha de nacimiento <input type="date" name="fecha_nacimiento" /></label>
+        <label>Fecha de alta <input type="date" name="fecha_alta" /></label>
+        <label>Teléfono <input type="tel" name="telefono" maxlength="30" /></label>
+        <label>Email <input type="email" name="email" maxlength="150" /></label>
+        <label class="ancho">Dirección <input name="direccion" maxlength="200" /></label>
+        <label>Localidad <input name="localidad" maxlength="100" /></label>
+        <label>Código postal <input name="codigo_postal" maxlength="10" /></label>
+        <label class="check ancho"><input type="checkbox" name="activo" /> Hermano activo</label>
+        <label>Fecha de baja <input type="date" name="fecha_baja" /></label>
+        <label>Motivo de baja <input name="motivo_baja" maxlength="200" /></label>
+        <label class="ancho">Observaciones <textarea name="observaciones" rows="3" maxlength="2000"></textarea></label>
+      </div>
+      <div class="dialogo-pie">
+        <button type="button" class="btn btn-sec" data-cerrar>Cancelar</button>
+        <button type="submit" class="btn" data-editar>Guardar</button>
+      </div>
+    </form>
+  </dialog>
+</AdminLayout>
+
+<script>
+  import { supabase } from '../../lib/supabase';
+  import {
+    requerirSesion, puedeEditar, esc, fecha, normalizar, aviso, traducirError, traerTodo,
+    descargarCSV, leerCSV, aFechaISO, abrirDialogo, rellenarFormulario, formularioAObjeto,
+  } from '../../lib/admin';
+
+  interface Hermano {
+    id: number; numero: number | null; nombre: string; apellidos: string; dni: string | null;
+    fecha_nacimiento: string | null; fecha_alta: string | null; telefono: string | null; email: string | null;
+    direccion: string | null; localidad: string | null; codigo_postal: string | null; activo: boolean;
+    fecha_baja: string | null; motivo_baja: string | null; observaciones: string | null;
+  }
+
+  const anio = new Date().getFullYear();
+  let hermanos: Hermano[] = [];
+  let cuotas = new Map<number, boolean>();
+  let editable = false;
+
+  const tabla = document.getElementById('tabla')!;
+  const buscar = document.getElementById('buscar') as HTMLInputElement;
+  const filtro = document.getElementById('filtro') as HTMLSelectElement;
+  const dialogo = document.getElementById('dialogo') as HTMLDialogElement;
+  const form = dialogo.querySelector('form')!;
+
+  async function cargar() {
+    try {
+      const [h, c] = await Promise.all([
+        traerTodo<Hermano>((a, b) => supabase.from('hermanos').select('*').order('numero', { nullsFirst: false }).order('apellidos').range(a, b)),
+        traerTodo<{ hermano_id: number; pagado: boolean }>((a, b) => supabase.from('cuotas').select('hermano_id, pagado').eq('anio', anio).range(a, b)),
+      ]);
+      hermanos = h;
+      cuotas = new Map(c.map((x) => [x.hermano_id, x.pagado]));
+      pintar();
+    } catch (e: any) {
+      tabla.innerHTML = `<tr><td colspan="7" class="vacio">Error: ${esc(traducirError(e))}</td></tr>`;
+    }
+  }
+
+  function filtrados(): Hermano[] {
+    const q = normalizar(buscar.value.trim());
+    return hermanos.filter((h) => {
+      if (filtro.value === 'activos' && !h.activo) return false;
+      if (filtro.value === 'bajas' && h.activo) return false;
+      if (!q) return true;
+      return normalizar([h.numero, h.nombre, h.apellidos, h.dni, h.telefono, h.email].join(' ')).includes(q);
+    });
+  }
+
+  function pintar() {
+    const lista = filtrados();
+    const activos = hermanos.filter((h) => h.activo).length;
+    document.getElementById('resumen')!.textContent = `${activos} hermanos activos · ${hermanos.length - activos} bajas · mostrando ${lista.length}`;
+
+    if (!lista.length) {
+      tabla.innerHTML = `<tr><td colspan="7" class="vacio">No hay hermanos que mostrar.</td></tr>`;
+      return;
+    }
+    tabla.innerHTML = lista.map((h) => {
+      const c = cuotas.get(h.id);
+      const etiqueta = c === undefined
+        ? '<span class="etiqueta etq-neutra">Sin cuota</span>'
+        : c ? '<span class="etiqueta etq-ok">Pagada</span>' : '<span class="etiqueta etq-no">Pendiente</span>';
+      return `<tr>
+        <td class="num">${esc(h.numero ?? '')}</td>
+        <td>${esc(h.apellidos)}, ${esc(h.nombre)} ${h.activo ? '' : '<span class="etiqueta etq-neutra">Baja</span>'}</td>
+        <td>${esc(h.dni)}</td>
+        <td>${h.telefono ? `<a href="tel:${esc(h.telefono.replace(/\s/g, ''))}">${esc(h.telefono)}</a>` : ''}</td>
+        <td>${esc(fecha(h.fecha_alta))}</td>
+        <td>${etiqueta}</td>
+        <td class="acciones">
+          <button class="btn-icono" data-ver="${h.id}" title="${editable ? 'Editar' : 'Ver'}">${editable ? '✎' : '👁'}</button>
+          ${editable ? `<button class="btn-icono" data-borrar="${h.id}" title="Eliminar">🗑</button>` : ''}
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  async function editar(h?: Hermano) {
+    document.getElementById('dialogo-titulo')!.textContent = h ? (editable ? 'Editar hermano' : 'Ficha del hermano') : 'Nuevo hermano';
+    if (h) rellenarFormulario(form, h);
+    else {
+      const siguiente = Math.max(0, ...hermanos.map((x) => x.numero ?? 0)) + 1;
+      rellenarFormulario(form, { numero: siguiente, activo: true, fecha_alta: new Date().toISOString().slice(0, 10), localidad: 'Sanlúcar de Barrameda' });
+    }
+    form.querySelectorAll('input, select, textarea').forEach((el) => ((el as HTMLInputElement).disabled = !editable));
+
+    const datos = await abrirDialogo(dialogo);
+    if (!datos || !editable) return;
+    const obj = formularioAObjeto(form, datos);
+    if (obj.email) obj.email = String(obj.email).toLowerCase();
+
+    const { error } = h
+      ? await supabase.from('hermanos').update(obj).eq('id', h.id)
+      : await supabase.from('hermanos').insert(obj);
+    if (error) return aviso(traducirError(error), 'error');
+    aviso(h ? 'Hermano actualizado' : 'Hermano dado de alta');
+    cargar();
+  }
+
+  tabla.addEventListener('click', async (ev) => {
+    const btn = (ev.target as HTMLElement).closest('button');
+    if (!btn) return;
+    const id = Number(btn.dataset.ver ?? btn.dataset.borrar);
+    const h = hermanos.find((x) => x.id === id);
+    if (!h) return;
+    if (btn.dataset.ver) return editar(h);
+    if (btn.dataset.borrar) {
+      if (!confirm(`¿Eliminar definitivamente a ${h.nombre} ${h.apellidos}?\n\nSe borrarán también sus cuotas y puestos.\nSi solo causa baja, mejor edítalo y desmarca "Hermano activo".`)) return;
+      const { error } = await supabase.from('hermanos').delete().eq('id', id);
+      if (error) return aviso(traducirError(error), 'error');
+      aviso('Hermano eliminado');
+      cargar();
+    }
+  });
+
+  document.getElementById('btn-nuevo')!.addEventListener('click', () => editar());
+  buscar.addEventListener('input', pintar);
+  filtro.addEventListener('change', pintar);
+
+  document.getElementById('btn-exportar')!.addEventListener('click', () => {
+    const lista = filtrados();
+    descargarCSV(`hermanos-${new Date().toISOString().slice(0, 10)}.csv`,
+      ['Nº', 'Nombre', 'Apellidos', 'DNI', 'Fecha nacimiento', 'Fecha alta', 'Teléfono', 'Email', 'Dirección', 'Localidad', 'CP', 'Activo', 'Fecha baja', 'Motivo baja', `Cuota ${anio}`, 'Observaciones'],
+      lista.map((h) => [h.numero, h.nombre, h.apellidos, h.dni, fecha(h.fecha_nacimiento), fecha(h.fecha_alta), h.telefono, h.email, h.direccion, h.localidad, h.codigo_postal,
+        h.activo ? 'Sí' : 'No', fecha(h.fecha_baja), h.motivo_baja, cuotas.get(h.id) === undefined ? '' : cuotas.get(h.id) ? 'Pagada' : 'Pendiente', h.observaciones]));
+  });
+
+  document.getElementById('importar')!.addEventListener('change', async (ev) => {
+    const input = ev.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    input.value = '';
+    if (!archivo) return;
+    const filas = leerCSV(await archivo.text());
+    const v = (f: Record<string, string>, ...claves: string[]) => {
+      for (const k of claves) if (f[k]) return f[k];
+      return null;
+    };
+    const nuevos = filas.map((f) => ({
+      numero: Number(v(f, 'numero', 'n', 'no', 'n_hermano', 'num')) || null,
+      nombre: v(f, 'nombre'),
+      apellidos: v(f, 'apellidos', 'apellido'),
+      dni: v(f, 'dni', 'nif'),
+      fecha_nacimiento: aFechaISO(v(f, 'fecha_nacimiento', 'nacimiento') ?? undefined),
+      fecha_alta: aFechaISO(v(f, 'fecha_alta', 'alta', 'antiguedad') ?? undefined),
+      telefono: v(f, 'telefono', 'movil', 'tlf'),
+      email: v(f, 'email', 'correo')?.toLowerCase() ?? null,
+      direccion: v(f, 'direccion', 'domicilio'),
+      localidad: v(f, 'localidad', 'poblacion') ?? 'Sanlúcar de Barrameda',
+      codigo_postal: v(f, 'codigo_postal', 'cp'),
+    })).filter((h) => h.nombre && h.apellidos);
+
+    if (!nuevos.length) return aviso('No se han encontrado filas válidas. Revisa que haya columnas "nombre" y "apellidos".', 'error');
+    if (!confirm(`Se van a importar ${nuevos.length} hermanos. ¿Continuar?`)) return;
+
+    for (let i = 0; i < nuevos.length; i += 500) {
+      const { error } = await supabase.from('hermanos').insert(nuevos.slice(i, i + 500));
+      if (error) {
+        aviso(`Error al importar (a partir de la fila ${i + 1}): ${traducirError(error)}`, 'error');
+        return cargar();
+      }
+    }
+    aviso(`${nuevos.length} hermanos importados`);
+    cargar();
+  });
+
+  (async () => {
+    const sesion = await requerirSesion();
+    editable = puedeEditar(sesion.rol, 'hermanos');
+    document.querySelectorAll<HTMLElement>('.barra [data-editar]').forEach((el) => (el.hidden = !editable));
+    (form.querySelector('[type=submit]') as HTMLElement).hidden = !editable;
+    document.getElementById('th-cuota')!.textContent = `Cuota ${anio}`;
+    cargar();
+  })();
+</script>

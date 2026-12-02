@@ -1,0 +1,267 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+---
+
+<AdminLayout title="Cuotas" activo="cuotas">
+  <h1>Cuotas</h1>
+  <p class="subtitulo">Control de pagos de los hermanos por año</p>
+
+  <div class="rejilla" style="margin-bottom:1.25rem">
+    <div class="tarjeta"><div class="dato" id="t-pagadas">–</div><div class="dato-etq">Pagadas</div></div>
+    <div class="tarjeta"><div class="dato" id="t-pendientes">–</div><div class="dato-etq">Pendientes</div></div>
+    <div class="tarjeta"><div class="dato" id="t-recaudado">–</div><div class="dato-etq">Recaudado</div></div>
+    <div class="tarjeta"><div class="dato" id="t-falta">–</div><div class="dato-etq">Pendiente de cobro</div></div>
+  </div>
+
+  <div class="barra">
+    <select id="anio" aria-label="Año"></select>
+    <input class="crece" type="search" id="buscar" placeholder="Buscar hermano…" />
+    <select id="filtro" aria-label="Filtrar">
+      <option value="todas">Todas</option>
+      <option value="pendientes">Pendientes</option>
+      <option value="pagadas">Pagadas</option>
+    </select>
+    <select id="metodo-defecto" aria-label="Forma de pago al marcar" title="Forma de pago que se guarda al marcar como pagada" data-editar hidden>
+      <option value="efectivo">Al marcar: efectivo</option>
+      <option value="transferencia">Al marcar: transferencia</option>
+      <option value="domiciliacion">Al marcar: domiciliación</option>
+      <option value="bizum">Al marcar: Bizum</option>
+      <option value="otro">Al marcar: otro</option>
+    </select>
+    <button class="btn" id="btn-generar" data-editar hidden>Generar cuotas del año</button>
+    <button class="btn btn-sec" id="btn-exportar">Exportar Excel</button>
+  </div>
+
+  <div class="tabla-env">
+    <table>
+      <thead>
+        <tr>
+          <th>Pagada</th>
+          <th>Nº</th>
+          <th>Hermano</th>
+          <th>Importe</th>
+          <th>Fecha de pago</th>
+          <th>Forma</th>
+          <th>Notas</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="tabla"><tr><td colspan="8" class="vacio">Cargando…</td></tr></tbody>
+    </table>
+  </div>
+
+  <dialog id="dialogo-generar">
+    <form>
+      <h2>Generar cuotas</h2>
+      <p class="ayuda">Se creará una cuota (pendiente) para cada hermano <strong>activo</strong> que todavía no la tenga en el año elegido. Las que ya existen no se tocan.</p>
+      <div class="campos">
+        <label>Año <input type="number" name="anio" min="2000" max="2100" required /></label>
+        <label>Importe (€) <input type="number" name="importe" min="0" step="0.01" required /></label>
+      </div>
+      <div class="dialogo-pie">
+        <button type="button" class="btn btn-sec" data-cerrar>Cancelar</button>
+        <button type="submit" class="btn">Generar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dialogo-cuota">
+    <form>
+      <h2 id="cuota-titulo">Cuota</h2>
+      <div class="campos">
+        <label>Importe (€) <input type="number" name="importe" min="0" step="0.01" required /></label>
+        <label class="check"><input type="checkbox" name="pagado" /> Pagada</label>
+        <label>Fecha de pago <input type="date" name="fecha_pago" /></label>
+        <label>Forma de pago
+          <select name="metodo">
+            <option value="">—</option>
+            <option value="efectivo">Efectivo</option>
+            <option value="transferencia">Transferencia</option>
+            <option value="domiciliacion">Domiciliación</option>
+            <option value="bizum">Bizum</option>
+            <option value="otro">Otro</option>
+          </select>
+        </label>
+        <label class="ancho">Notas <textarea name="notas" rows="2" maxlength="500"></textarea></label>
+      </div>
+      <div class="dialogo-pie">
+        <button type="button" class="btn btn-sec" data-cerrar>Cancelar</button>
+        <button type="submit" class="btn">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+</AdminLayout>
+
+<script>
+  import { supabase } from '../../lib/supabase';
+  import {
+    requerirSesion, puedeEditar, esc, fecha, euros, normalizar, aviso, traducirError, traerTodo,
+    descargarCSV, abrirDialogo, rellenarFormulario, formularioAObjeto,
+  } from '../../lib/admin';
+
+  interface Cuota {
+    id: number; hermano_id: number; anio: number; importe: number; pagado: boolean;
+    fecha_pago: string | null; metodo: string | null; notas: string | null;
+    hermanos: { numero: number | null; nombre: string; apellidos: string; activo: boolean } | null;
+  }
+
+  const METODOS: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', domiciliacion: 'Domiciliación', bizum: 'Bizum', otro: 'Otro' };
+  const actual = new Date().getFullYear();
+  let cuotas: Cuota[] = [];
+  let editable = false;
+
+  const tabla = document.getElementById('tabla')!;
+  const selAnio = document.getElementById('anio') as HTMLSelectElement;
+  const buscar = document.getElementById('buscar') as HTMLInputElement;
+  const filtro = document.getElementById('filtro') as HTMLSelectElement;
+  const metodoDefecto = document.getElementById('metodo-defecto') as HTMLSelectElement;
+
+  for (let a = actual + 1; a >= actual - 10; a--) selAnio.add(new Option(String(a), String(a), false, a === actual));
+  const anioUrl = Number(new URLSearchParams(location.search).get('anio'));
+  if (anioUrl) selAnio.value = String(anioUrl);
+
+  async function cargar() {
+    try {
+      cuotas = await traerTodo<Cuota>((a, b) =>
+        supabase.from('cuotas').select('*, hermanos(numero, nombre, apellidos, activo)').eq('anio', Number(selAnio.value)).range(a, b));
+      cuotas.sort((x, y) => (x.hermanos?.numero ?? 1e9) - (y.hermanos?.numero ?? 1e9) || (x.hermanos?.apellidos ?? '').localeCompare(y.hermanos?.apellidos ?? ''));
+      pintar();
+    } catch (e: any) {
+      tabla.innerHTML = `<tr><td colspan="8" class="vacio">Error: ${esc(traducirError(e))}</td></tr>`;
+    }
+  }
+
+  function filtradas(): Cuota[] {
+    const q = normalizar(buscar.value.trim());
+    return cuotas.filter((c) => {
+      if (filtro.value === 'pagadas' && !c.pagado) return false;
+      if (filtro.value === 'pendientes' && c.pagado) return false;
+      if (!q) return true;
+      return normalizar(`${c.hermanos?.numero ?? ''} ${c.hermanos?.nombre} ${c.hermanos?.apellidos}`).includes(q);
+    });
+  }
+
+  function pintar() {
+    const pagadas = cuotas.filter((c) => c.pagado);
+    const pendientes = cuotas.filter((c) => !c.pagado);
+    document.getElementById('t-pagadas')!.textContent = String(pagadas.length);
+    document.getElementById('t-pendientes')!.textContent = String(pendientes.length);
+    document.getElementById('t-recaudado')!.textContent = euros(pagadas.reduce((s, c) => s + Number(c.importe), 0));
+    document.getElementById('t-falta')!.textContent = euros(pendientes.reduce((s, c) => s + Number(c.importe), 0));
+
+    const lista = filtradas();
+    if (!cuotas.length) {
+      tabla.innerHTML = `<tr><td colspan="8" class="vacio">No hay cuotas en ${esc(selAnio.value)}.${editable ? ' Pulsa «Generar cuotas del año» para crearlas.' : ''}</td></tr>`;
+      return;
+    }
+    if (!lista.length) {
+      tabla.innerHTML = `<tr><td colspan="8" class="vacio">Ninguna cuota coincide con el filtro.</td></tr>`;
+      return;
+    }
+    tabla.innerHTML = lista.map((c) => `<tr>
+      <td><input type="checkbox" data-pagar="${c.id}" ${c.pagado ? 'checked' : ''} ${editable ? '' : 'disabled'} aria-label="Pagada" /></td>
+      <td class="num">${esc(c.hermanos?.numero ?? '')}</td>
+      <td>${esc(c.hermanos?.apellidos)}, ${esc(c.hermanos?.nombre)} ${c.hermanos?.activo === false ? '<span class="etiqueta etq-neutra">Baja</span>' : ''}</td>
+      <td class="num">${euros(c.importe)}</td>
+      <td>${esc(fecha(c.fecha_pago))}</td>
+      <td>${esc(METODOS[c.metodo ?? ''] ?? '')}</td>
+      <td>${esc(c.notas)}</td>
+      <td class="acciones">${editable ? `<button class="btn-icono" data-editar-cuota="${c.id}" title="Editar">✎</button><button class="btn-icono" data-borrar="${c.id}" title="Eliminar">🗑</button>` : ''}</td>
+    </tr>`).join('');
+  }
+
+  tabla.addEventListener('change', async (ev) => {
+    const caja = ev.target as HTMLInputElement;
+    const id = Number(caja.dataset.pagar);
+    if (!id) return;
+    const cambios = caja.checked
+      ? { pagado: true, fecha_pago: new Date().toISOString().slice(0, 10), metodo: metodoDefecto.value }
+      : { pagado: false, fecha_pago: null, metodo: null };
+    const { error } = await supabase.from('cuotas').update(cambios).eq('id', id);
+    if (error) {
+      caja.checked = !caja.checked;
+      return aviso(traducirError(error), 'error');
+    }
+    Object.assign(cuotas.find((c) => c.id === id)!, cambios);
+    pintar();
+    aviso(caja.checked ? 'Marcada como pagada' : 'Marcada como pendiente');
+  });
+
+  tabla.addEventListener('click', async (ev) => {
+    const btn = (ev.target as HTMLElement).closest('button');
+    if (!btn) return;
+    const c = cuotas.find((x) => x.id === Number(btn.dataset.editarCuota ?? btn.dataset.borrar));
+    if (!c) return;
+
+    if (btn.dataset.borrar) {
+      if (!confirm(`¿Eliminar la cuota ${c.anio} de ${c.hermanos?.nombre} ${c.hermanos?.apellidos}?`)) return;
+      const { error } = await supabase.from('cuotas').delete().eq('id', c.id);
+      if (error) return aviso(traducirError(error), 'error');
+      aviso('Cuota eliminada');
+      return cargar();
+    }
+
+    const dialogo = document.getElementById('dialogo-cuota') as HTMLDialogElement;
+    const form = dialogo.querySelector('form')!;
+    document.getElementById('cuota-titulo')!.textContent = `Cuota ${c.anio} · ${c.hermanos?.nombre} ${c.hermanos?.apellidos}`;
+    rellenarFormulario(form, c);
+    const datos = await abrirDialogo(dialogo);
+    if (!datos) return;
+    const obj = formularioAObjeto(form, datos);
+    if (obj.pagado && !obj.fecha_pago) obj.fecha_pago = new Date().toISOString().slice(0, 10);
+    const { error } = await supabase.from('cuotas').update(obj).eq('id', c.id);
+    if (error) return aviso(traducirError(error), 'error');
+    aviso('Cuota actualizada');
+    cargar();
+  });
+
+  document.getElementById('btn-generar')!.addEventListener('click', async () => {
+    const dialogo = document.getElementById('dialogo-generar') as HTMLDialogElement;
+    const form = dialogo.querySelector('form')!;
+    const ultimoImporte = cuotas[0]?.importe ?? '';
+    rellenarFormulario(form, { anio: selAnio.value, importe: ultimoImporte });
+    const datos = await abrirDialogo(dialogo);
+    if (!datos) return;
+    const anio = Number(datos.get('anio'));
+    const importe = Number(datos.get('importe'));
+
+    try {
+      const activos = await traerTodo<{ id: number }>((a, b) => supabase.from('hermanos').select('id').eq('activo', true).range(a, b));
+      const filas = activos.map((h) => ({ hermano_id: h.id, anio, importe }));
+      let creadas = 0;
+      for (let i = 0; i < filas.length; i += 500) {
+        const { data, error } = await supabase.from('cuotas')
+          .upsert(filas.slice(i, i + 500), { onConflict: 'hermano_id,anio', ignoreDuplicates: true })
+          .select('id');
+        if (error) throw error;
+        creadas += data?.length ?? 0;
+      }
+      aviso(`${creadas} cuotas creadas para ${anio}`);
+      selAnio.value = String(anio);
+      cargar();
+    } catch (e: any) {
+      aviso(traducirError(e), 'error');
+    }
+  });
+
+  document.getElementById('btn-exportar')!.addEventListener('click', () => {
+    descargarCSV(`cuotas-${selAnio.value}-${filtro.value}.csv`,
+      ['Nº', 'Apellidos', 'Nombre', 'Año', 'Importe', 'Pagada', 'Fecha de pago', 'Forma de pago', 'Notas'],
+      filtradas().map((c) => [c.hermanos?.numero, c.hermanos?.apellidos, c.hermanos?.nombre, c.anio, String(c.importe).replace('.', ','),
+        c.pagado ? 'Sí' : 'No', fecha(c.fecha_pago), METODOS[c.metodo ?? ''] ?? '', c.notas]));
+  });
+
+  selAnio.addEventListener('change', () => {
+    history.replaceState(null, '', `?anio=${selAnio.value}`);
+    cargar();
+  });
+  buscar.addEventListener('input', pintar);
+  filtro.addEventListener('change', pintar);
+
+  (async () => {
+    const sesion = await requerirSesion();
+    editable = puedeEditar(sesion.rol, 'cuotas');
+    document.querySelectorAll<HTMLElement>('.barra [data-editar]').forEach((el) => (el.hidden = !editable));
+    cargar();
+  })();
+</script>

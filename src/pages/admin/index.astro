@@ -1,0 +1,95 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+---
+
+<AdminLayout title="Inicio" activo="inicio">
+  <h1 id="saludo">Bienvenido</h1>
+  <p class="subtitulo">Resumen de la Hermandad</p>
+
+  <div class="rejilla">
+    <a class="tarjeta enlace-tarjeta" href="/admin/hermanos">
+      <div class="dato" id="d-hermanos">–</div>
+      <div class="dato-etq">Hermanos activos</div>
+    </a>
+    <a class="tarjeta enlace-tarjeta" href="/admin/cuotas">
+      <div class="dato" id="d-pagadas">–</div>
+      <div class="dato-etq" id="d-pagadas-etq">Cuotas pagadas este año</div>
+    </a>
+    <a class="tarjeta enlace-tarjeta" href="/admin/cuotas">
+      <div class="dato" id="d-pendientes">–</div>
+      <div class="dato-etq">Cuotas pendientes este año</div>
+    </a>
+    <a class="tarjeta enlace-tarjeta" href="/admin/cuotas">
+      <div class="dato" id="d-recaudado">–</div>
+      <div class="dato-etq">Recaudado este año</div>
+    </a>
+  </div>
+
+  <h2>Próxima salida</h2>
+  <div class="tarjeta" id="salida">
+    <p class="ayuda">Cargando…</p>
+  </div>
+
+  <h2>Primeros pasos</h2>
+  <div class="tarjeta ayuda">
+    <ol class="pasos">
+      <li><strong>Hermanos:</strong> da de alta a los hermanos uno a uno o importa tu listado desde Excel (CSV).</li>
+      <li><strong>Cuotas:</strong> elige el año y pulsa «Generar cuotas» para crear la cuota de todos los hermanos activos; después ve marcando quién paga.</li>
+      <li><strong>Cofradía:</strong> crea la salida del año, carga la plantilla de puestos (Cruz de Guía, faroles, varas, insignias…) y asigna hermanos.</li>
+      <li data-solo-admin hidden><strong>Junta:</strong> da acceso al resto de la Junta con su rol (secretaría, tesorería, diputado…).</li>
+    </ol>
+  </div>
+</AdminLayout>
+
+<script>
+  import { supabase } from '../../lib/supabase';
+  import { requerirSesion, esc, euros, fecha } from '../../lib/admin';
+
+  (async () => {
+    const sesion = await requerirSesion();
+    document.getElementById('saludo')!.textContent = `Bienvenido, ${sesion.nombre.split(' ')[0]}`;
+
+    const anio = new Date().getFullYear();
+    document.getElementById('d-pagadas-etq')!.textContent = `Cuotas pagadas ${anio}`;
+
+    const [hermanos, cuotas, salidas] = await Promise.all([
+      supabase.from('hermanos').select('id', { count: 'exact', head: true }).eq('activo', true),
+      supabase.from('cuotas').select('pagado, importe').eq('anio', anio),
+      supabase.from('salidas').select('id, nombre, fecha, anio').gte('anio', anio).order('anio').order('fecha').limit(1),
+    ]);
+
+    document.getElementById('d-hermanos')!.textContent = String(hermanos.count ?? 0);
+    const filas = cuotas.data ?? [];
+    const pagadas = filas.filter((c) => c.pagado);
+    document.getElementById('d-pagadas')!.textContent = String(pagadas.length);
+    document.getElementById('d-pendientes')!.textContent = String(filas.length - pagadas.length);
+    document.getElementById('d-recaudado')!.textContent = euros(pagadas.reduce((s, c) => s + Number(c.importe), 0));
+
+    const caja = document.getElementById('salida')!;
+    const salida = salidas.data?.[0];
+    if (!salida) {
+      caja.innerHTML = `<p class="ayuda">No hay ninguna salida creada para ${anio} o años siguientes. <a href="/admin/cofradia">Crear salida</a></p>`;
+      return;
+    }
+    const [puestos, asig] = await Promise.all([
+      supabase.from('puestos').select('plazas').eq('salida_id', salida.id),
+      supabase.from('asignaciones').select('id', { count: 'exact', head: true }).eq('salida_id', salida.id),
+    ]);
+    const plazas = (puestos.data ?? []).reduce((s, p) => s + p.plazas, 0);
+    const cubiertas = asig.count ?? 0;
+    const pct = plazas ? Math.round((cubiertas / plazas) * 100) : 0;
+    caja.innerHTML = `
+      <h3>${esc(salida.nombre)}</h3>
+      <p class="ayuda">${salida.fecha ? esc(fecha(salida.fecha)) : 'Fecha por definir'}</p>
+      <div class="progreso"><div style="width:${pct}%"></div></div>
+      <p>${cubiertas} de ${plazas} puestos cubiertos (${pct}%) · <a href="/admin/cofradia?salida=${salida.id}">Organizar</a></p>`;
+  })();
+</script>
+
+<style>
+  .enlace-tarjeta { text-decoration: none; color: inherit; transition: border-color .15s; }
+  .enlace-tarjeta:hover { border-color: var(--granate); }
+  .pasos { padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.5rem; }
+  :global(.progreso) { height: 10px; background: #eeece9; border-radius: 99px; overflow: hidden; margin: 0.75rem 0 0.5rem; }
+  :global(.progreso > div) { height: 100%; background: var(--granate); }
+</style>

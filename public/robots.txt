@@ -9,3 +9,4 @@ Sitemap: https://www.hermandaddesantaangela.com/sitemap.xml
 
 # Bloquear archivos innecesarios
 Disallow: /*.pdf$
+Disallow: /admin
