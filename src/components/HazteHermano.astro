@@ -1,0 +1,337 @@
+---
+import escudo from '../images/escudo.png';
+---
+
+<section class="hazte-hermano" aria-labelledby="hazte-hermano-titulo">
+  <div class="hh-tarjeta">
+    <div class="hh-imagen">
+      <img
+        src="/images/cristoAmoryHumildad.jpeg"
+        alt="Santísimo Cristo del Amor y Humildad ante Caifás"
+        loading="lazy"
+        width="1031"
+        height="1600"
+      />
+    </div>
+
+    <div class="hh-contenido">
+      <img src={escudo.src} alt="" class="hh-marca-agua" aria-hidden="true" />
+
+      <p class="hh-antetitulo">Únete a nuestra familia cofrade</p>
+      <h2 id="hazte-hermano-titulo">Hazte Hermano</h2>
+
+      <div class="hh-ornamento" aria-hidden="true">
+        <span></span><b>✠</b><span></span>
+      </div>
+
+      <p class="hh-texto">
+        Forma parte de la Hermandad de Santa Ángela y acompaña al Santísimo Cristo del
+        Amor y Humildad ante Caifás en su caminar por las calles de Sanlúcar.
+      </p>
+
+      <ul class="hh-lista">
+        <li>Realiza Estación de Penitencia el Miércoles Santo</li>
+        <li>Participa en nuestros cultos y en la vida de Hermandad</li>
+        <li>Escribe con nosotros una nueva página de nuestra historia</li>
+      </ul>
+
+      <div class="hh-botones">
+        <a href="/hermanos" class="hh-btn hh-btn-principal">
+          Hazte Hermano
+          <span aria-hidden="true">→</span>
+        </a>
+        <a href="/ficha-inscripcion.pdf" class="hh-btn hh-btn-secundario" download>
+          Descargar ficha
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .hazte-hermano {
+    max-width: 1200px;
+    margin: 4rem auto 0;
+    padding: 0 1rem;
+  }
+
+  .hh-tarjeta {
+    display: grid;
+    grid-template-columns: 5fr 7fr;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 18px 45px rgba(60, 0, 15, 0.25);
+    background: #5c0017;
+  }
+
+  /* ---------- imagen ---------- */
+  .hh-imagen {
+    position: relative;
+    min-height: 460px;
+  }
+
+  .hh-imagen img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+    transition: transform 6s ease;
+  }
+
+  .hh-tarjeta:hover .hh-imagen img {
+    transform: scale(1.04);
+  }
+
+  /* fundido de la foto hacia el panel granate */
+  .hh-imagen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgba(92, 0, 23, 0) 55%, rgba(92, 0, 23, 0.95) 100%);
+  }
+
+  /* ---------- contenido ---------- */
+  .hh-contenido {
+    position: relative;
+    overflow: hidden;
+    padding: 3.5rem 3.5rem 3.25rem;
+    color: #fff;
+    background:
+      radial-gradient(circle at 85% 15%, rgba(201, 162, 77, 0.18), transparent 45%),
+      linear-gradient(135deg, #5c0017 0%, #800020 60%, #6a001b 100%);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  /* marco dorado interior */
+  .hh-contenido::before {
+    content: '';
+    position: absolute;
+    inset: 14px;
+    border: 1px solid rgba(201, 162, 77, 0.45);
+    border-radius: 6px;
+    pointer-events: none;
+  }
+
+  .hh-marca-agua {
+    position: absolute;
+    right: -40px;
+    bottom: -40px;
+    width: 300px;
+    opacity: 0.07;
+    filter: grayscale(1) brightness(3);
+    pointer-events: none;
+  }
+
+  .hh-antetitulo {
+    position: relative;
+    font-size: 0.85rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: #e3c27a;
+    margin-bottom: 0.5rem;
+  }
+
+  .hh-contenido h2 {
+    position: relative;
+    font-family: 'Cinzel', serif;
+    font-size: 3.2rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: #fff;
+    letter-spacing: 0.04em;
+  }
+
+  .hh-ornamento {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 1.1rem 0 1.4rem;
+    max-width: 260px;
+    color: #c9a24d;
+  }
+
+  .hh-ornamento span {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #c9a24d, transparent);
+  }
+
+  .hh-ornamento b {
+    font-size: 1.1rem;
+    font-weight: 400;
+  }
+
+  .hh-texto {
+    position: relative;
+    font-size: 1.08rem;
+    line-height: 1.75;
+    color: rgba(255, 255, 255, 0.9);
+    max-width: 520px;
+  }
+
+  .hh-lista {
+    position: relative;
+    list-style: none;
+    margin: 1.4rem 0 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+
+  .hh-lista li {
+    position: relative;
+    padding-left: 1.6rem;
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 0.98rem;
+  }
+
+  .hh-lista li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.5em;
+    width: 8px;
+    height: 8px;
+    transform: rotate(45deg);
+    background: #c9a24d;
+  }
+
+  .hh-botones {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.9rem;
+  }
+
+  .hh-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-family: 'Cinzel', serif;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    padding: 0.9rem 1.9rem;
+    border-radius: 6px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+  }
+
+  .hh-btn-principal {
+    background: linear-gradient(135deg, #e3c27a, #c9a24d);
+    color: #4a0012;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  }
+
+  .hh-btn-principal span {
+    transition: transform 0.2s ease;
+  }
+
+  .hh-btn-principal:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+  }
+
+  .hh-btn-principal:hover span {
+    transform: translateX(4px);
+  }
+
+  .hh-btn-secundario {
+    border: 1px solid rgba(227, 194, 122, 0.7);
+    color: #e3c27a;
+  }
+
+  .hh-btn-secundario:hover {
+    background: rgba(227, 194, 122, 0.12);
+    color: #fff;
+  }
+
+  .hh-btn:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+  }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 900px) {
+    .hh-contenido {
+      padding: 3rem 2.5rem;
+    }
+
+    .hh-contenido h2 {
+      font-size: 2.6rem;
+    }
+  }
+
+  @media (max-width: 768px) {
+    .hazte-hermano {
+      margin-top: 2.5rem;
+      padding: 0 0.75rem;
+    }
+
+    .hh-tarjeta {
+      grid-template-columns: 1fr;
+    }
+
+    .hh-imagen {
+      min-height: 320px;
+    }
+
+    .hh-imagen img {
+      object-position: center 4%;
+    }
+
+    .hh-imagen::after {
+      background: linear-gradient(180deg, rgba(92, 0, 23, 0) 55%, rgba(92, 0, 23, 0.95) 100%);
+    }
+
+    .hh-contenido {
+      padding: 2.5rem 1.75rem 2.25rem;
+      text-align: center;
+      align-items: center;
+    }
+
+    .hh-ornamento {
+      margin-left: auto;
+      margin-right: auto;
+      width: 220px;
+    }
+
+    .hh-lista {
+      text-align: left;
+    }
+
+    .hh-botones {
+      justify-content: center;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .hh-contenido h2 {
+      font-size: 2.1rem;
+    }
+
+    .hh-antetitulo {
+      font-size: 0.75rem;
+      letter-spacing: 0.18em;
+    }
+
+    .hh-texto {
+      font-size: 0.98rem;
+    }
+
+    .hh-btn {
+      width: 100%;
+      justify-content: center;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hh-imagen img,
+    .hh-btn,
+    .hh-btn-principal span {
+      transition: none;
+    }
+  }
+</style>
