@@ -31,6 +31,16 @@ export interface Noticia {
 
 const noticias: Noticia[] = [
   {
+    slug: 'iguala-y-ensayos-costaleros',
+    titulo: 'Igualá y Ensayos de Costaleros',
+    fecha: '2 de diciembre de 2026',
+    fechaOrden: '2026-12-02',
+    imagen: '/images/iguala.jpeg',
+    alt: 'Cartel de la Igualá y Ensayos de costaleros',
+    resumen: 'Calendario de la Igualá y los ensayos de la cuadrilla de costaleros del Santísimo Cristo del Amor y Humildad ante Caifás para el Miércoles Santo 2027.',
+    posicionImagen: 'center 25%',
+  },
+  {
     slug: 'adquisicion-de-tunicas',
     titulo: 'Adquisición de Túnicas',
     fecha: '2 de diciembre de 2026',

@@ -1,0 +1,212 @@
+---
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout
+  title="Igualá y Ensayos de Costaleros | Hermandad de Santa Ángela"
+  description="Calendario de la Igualá y los ensayos de la cuadrilla de costaleros del Santísimo Cristo del Amor y Humildad ante Caifás para el Miércoles Santo 2027."
+  canonical="/noticias/iguala-y-ensayos-costaleros"
+  image="/images/iguala.jpeg"
+>
+  <main class="noticia-detalle">
+    <a href="/noticias" class="back-link">← Volver a noticias</a>
+    <article>
+      <div class="noticia-header">
+        <h1>Calendario de Igualá y Ensayos de Costaleros del Santísimo Cristo del Amor y Humildad ante Caifás</h1>
+        <div class="noticia-meta">
+          <span class="noticia-fecha">2 de diciembre de 2026</span>
+          <span class="noticia-categoria">Noticias</span>
+        </div>
+      </div>
+
+      <div class="noticia-body">
+        <div class="noticia-contenido">
+          <p>A través de la siguiente publicación, informamos de las fechas de la Igualá y Ensayos de la Cuadrilla de Costaleros del Santísimo Cristo del Amor y Humildad ante Caifás de cara a nuestra próxima Estación de Penitencia en la jornada del Miércoles Santo, 24 de marzo de 2027.</p>
+
+          <h3>Igualá</h3>
+          <p>Sábado 9 de enero, a las 21:00 horas, en los salones parroquiales de Santa Ángela.</p>
+
+          <h3>Ensayos en la Casa de Hermandad</h3>
+          <ul>
+            <li>Sábado 30 de enero, a las 17:00 horas</li>
+            <li>Sábado 20 de febrero, a las 17:00 horas</li>
+            <li>Sábado 6 de marzo, a las 17:00 horas</li>
+          </ul>
+
+          <p>Desde estas líneas, animamos a todos los feligreses de nuestro barrio, así como a todos aquellos aspirantes mayores de edad que deseen convertirse en los pies del Señor, a que asistan tanto a la Igualá en la Parroquia de Santa Ángela de la Cruz y San Antonio Abad el próximo Sábado día 9 de enero a las 21:00h como a los ensayos en nuestra Casa de Hermandad en las fechas citadas, con el calzado negro de salida.</p>
+
+          <p class="hashtags">#HermandaddeSantaÁngela<br>#AmoryHumildad<br>#LaDehesilla</p>
+        </div>
+
+        <div class="noticia-imagen-destacada">
+          <img src="/images/iguala.jpeg" alt="Cartel de la Igualá y Ensayos de costaleros del Señor de Santa Ángela" width="1131" height="1600">
+        </div>
+      </div>
+    </article>
+  </main>
+</Layout>
+
+<style>
+  .noticia-detalle {
+    max-width: 1100px;
+    margin: 2rem auto;
+    padding: 0 1.5rem;
+  }
+
+  .back-link {
+    display: inline-block;
+    color: #8B0000;
+    text-decoration: none;
+    margin-bottom: 2rem;
+    font-weight: 500;
+    font-size: 0.95rem;
+    transition: color 0.3s;
+  }
+
+  .back-link:hover {
+    color: #5a0000;
+  }
+
+  .noticia-header {
+    margin-bottom: 2.5rem;
+    border-bottom: 3px solid #8B0000;
+    padding-bottom: 1.5rem;
+  }
+
+  h1 {
+    font-family: 'Cinzel', serif;
+    font-size: 2.8rem;
+    color: #1a1a1a;
+    margin-bottom: 1rem;
+    line-height: 1.2;
+  }
+
+  .noticia-meta {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    font-size: 0.9rem;
+  }
+
+  .noticia-fecha {
+    color: #666;
+  }
+
+  .noticia-categoria {
+    background: #8B0000;
+    color: white;
+    padding: 0.25rem 0.75rem;
+    border-radius: 3px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .noticia-body {
+    display: flex;
+    gap: 3rem;
+    align-items: flex-start;
+  }
+
+  .noticia-imagen-destacada {
+    flex: 0 0 500px;
+  }
+
+  .noticia-imagen-destacada img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 4px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+  }
+
+  .noticia-contenido {
+    line-height: 1.9;
+    color: #333;
+    font-size: 1.1rem;
+    text-align: justify;
+  }
+
+  .noticia-contenido p {
+    margin-bottom: 1.5rem;
+  }
+
+  .noticia-contenido ul, .noticia-contenido ol {
+    margin: 1.5rem 0 1.5rem 2rem;
+    line-height: 2;
+  }
+
+  .noticia-contenido li {
+    margin-bottom: 0.8rem;
+  }
+
+  h3 {
+    font-family: 'Cinzel', serif;
+    font-size: 1.3rem;
+    color: #8B0000;
+    margin: 2rem 0 0.3rem;
+  }
+
+  .enlace {
+    color: #8B0000;
+    font-weight: 600;
+    text-decoration: underline;
+  }
+
+  .hashtags {
+    margin-top: 2rem;
+    color: #8B0000;
+    font-weight: 600;
+    font-size: 1rem;
+    line-height: 2;
+  }
+
+  @media (max-width: 768px) {
+    .noticia-detalle {
+      padding: 0 1rem;
+    }
+
+    .noticia-body {
+      flex-direction: column;
+    }
+
+    .noticia-imagen-destacada {
+      flex: none;
+      max-width: 400px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 2rem;
+    }
+
+    .noticia-contenido {
+      font-size: 1rem;
+    }
+
+    .noticia-contenido ul, .noticia-contenido ol {
+      margin-left: 1rem;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .noticia-detalle {
+      padding: 0 0.75rem;
+      margin: 1rem auto;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+    }
+
+    .noticia-meta {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.5rem;
+    }
+
+    .noticia-contenido {
+      font-size: 0.95rem;
+    }
+  }
+</style>
