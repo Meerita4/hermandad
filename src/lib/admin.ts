@@ -54,6 +54,12 @@ export async function requerirSesion(soloAdmin = false): Promise<Sesion> {
     return detener(); // Sesión no válida
   }
 
+  // Si la cuenta tiene verificación en dos pasos, exigir el código antes de seguir
+  if (await faltaSegundoPaso()) {
+    irAlLogin();
+    return detener();
+  }
+
   const { data: rol } = await supabase.rpc('mi_rol');
   if (!rol) {
     await supabase.auth.signOut();
@@ -78,6 +84,20 @@ export async function requerirSesion(soloAdmin = false): Promise<Sesion> {
   pintarCabecera(sesion);
   document.body.classList.add('listo');
   return sesion;
+}
+
+/**
+ * ¿La cuenta tiene verificación en dos pasos y aún no se ha introducido el código?
+ * Si la comprobación falla, devuelve false: la base de datos sigue exigiendo el
+ * código igualmente (función mi_rol), así que no se abre ningún acceso.
+ */
+export async function faltaSegundoPaso(): Promise<boolean> {
+  try {
+    const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    return data?.nextLevel === 'aal2' && data.currentLevel !== 'aal2';
+  } catch {
+    return false;
+  }
 }
 
 /** Detiene la página mientras el navegador redirige (la promesa nunca se resuelve). */

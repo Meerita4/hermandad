@@ -12,7 +12,7 @@ import Layout from '../layouts/Layout.astro'
     
     <!-- Sección: Hacerse Hermano -->
     <section class="section-card">
-      <h2> Hazte Hermano.Rellena el formulario</h2>
+      <h2>Hazte Hermano</h2>
       <p>Si deseas formar parte de nuestra Hermandad Sacramental de Santa Ángela, te invitamos a unirte a nuestra familia cofrade.</p>
       
       <div class="info-box">
@@ -34,7 +34,7 @@ import Layout from '../layouts/Layout.astro'
       </div>
       
       <div class="buttons-container">
-        <a href="/ficha-inscripcion.pdf" download class="btn btn-secondary"> Descargar formulario</a>
+        <a href="/ficha-inscripcion.pdf" download class="btn btn-secondary">Descargar ficha de inscripción (PDF)</a>
       </div>
     </section>
     
@@ -45,8 +45,9 @@ import Layout from '../layouts/Layout.astro'
         <h2>Estatutos de la Hermandad</h2>
         <p>Consulta las normas y estatutos que rigen nuestra hermandad.</p>
         
-        <div class="pdf-container">
-          <iframe src="/estatutos.pdf" title="Estatutos de la Hermandad"></iframe>
+        <div class="estatutos-botones">
+          <a href="/estatutos.pdf" target="_blank" rel="noopener" class="btn btn-secondary">Ver estatutos</a>
+          <a href="/estatutos.pdf" download class="btn btn-outline">Descargar (PDF, 2,9 MB)</a>
         </div>
       </section>
 
@@ -65,7 +66,8 @@ import Layout from '../layouts/Layout.astro'
         <div class="info-box">
           <h3>Contacto</h3>
           <ul>
-            <li><strong>Email:</strong> cristoamoryhumildad@gmail.com</li>
+            <li><strong>Email:</strong> <a href="mailto:cristoamoryhumildad@gmail.com">cristoamoryhumildad@gmail.com</a></li>
+            <li><strong>WhatsApp:</strong> <a href="https://wa.me/34644554326" target="_blank" rel="noopener noreferrer">644 55 43 26</a></li>
           </ul>
         </div>
         
@@ -81,6 +83,21 @@ import Layout from '../layouts/Layout.astro'
 </Layout>
 
 <style>
+  .info-box a {
+    color: #800020;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    word-break: break-word;
+  }
+
+  .estatutos-botones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1.25rem;
+  }
+
+
   .hermanos-page {
     padding: 4rem 1.5rem;
     max-width: 1200px;
@@ -112,6 +129,7 @@ import Layout from '../layouts/Layout.astro'
   }
 
   .two-columns {
+    align-items: start;
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: 2rem;
@@ -180,26 +198,27 @@ import Layout from '../layouts/Layout.astro'
   }
 
   .btn-secondary {
-    background-color: #444;
+    background-color: #800020;
     color: white;
   }
 
   .btn-secondary:hover {
-    background-color: #222;
+    background-color: #5c0017;
   }
 
-  .pdf-container {
-    margin-top: 1rem;
-    border: 1px solid #ccc;
-    border-radius: 8px;
-    overflow: hidden;
+  .btn-outline {
+    background: transparent;
+    color: #800020;
+    border: 2px solid #800020;
+    padding: calc(0.75rem - 2px) calc(1.5rem - 2px);
   }
 
-  .pdf-container iframe {
-    width: 100%;
-    height: 50vh;
-    border: none;
+  .btn-outline:hover {
+    background: #800020;
+    color: #fff;
   }
+
+
 
   @media (max-width: 768px) {
     .hermanos-page {
@@ -249,9 +268,6 @@ import Layout from '../layouts/Layout.astro'
       padding: 1rem;
     }
 
-    .pdf-container iframe {
-      height: 40vh;
-    }
 
     .btn {
       padding: 0.65rem 1rem;

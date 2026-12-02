@@ -1,17 +1,21 @@
 ---
 import escudo from '../images/escudo.png';
+import { webpSrcset } from '../lib/imagenes';
 ---
 
 <section class="hazte-hermano" aria-labelledby="hazte-hermano-titulo">
   <div class="hh-tarjeta">
     <div class="hh-imagen">
-      <img
+      <picture>
+        <source type="image/webp" srcset={webpSrcset('/images/cristoAmoryHumildad.jpeg', 1031)} sizes="(max-width: 768px) 100vw, 500px" />
+        <img
         src="/images/cristoAmoryHumildad.jpeg"
         alt="Santísimo Cristo del Amor y Humildad ante Caifás"
         loading="lazy"
         width="1031"
         height="1600"
-      />
+        />
+      </picture>
     </div>
 
     <div class="hh-contenido">

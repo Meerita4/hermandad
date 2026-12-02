@@ -58,6 +58,14 @@ Después, **Deployments → Redeploy**.
 
 Para probar en local: copia `.env.example` como `.env`, rellénalo y ejecuta `npm run dev`.
 
+## 5. Verificación en dos pasos (recomendado)
+
+1. En **SQL Editor**, ejecuta una vez el archivo [`mfa.sql`](./mfa.sql). Con eso, la base de datos exige el código a quien tenga la verificación activada.
+2. En **Authentication → Multi-Factor**, comprueba que **TOTP (App Authenticator)** está activado. Viene activado por defecto.
+3. Cada miembro de la junta la activa desde el panel, en **Mi cuenta → Verificación en dos pasos**: escanea el código QR con Google Authenticator o Microsoft Authenticator y escribe el código de 6 cifras.
+
+Si alguien pierde el móvil, el administrador puede quitarle la verificación en **Authentication → Users →** (el usuario) **→ Factors → Delete**.
+
 ## Roles
 
 | Rol                         | Hermanos | Cuotas | Cofradía | Accesos y registro |

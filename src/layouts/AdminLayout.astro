@@ -1,4 +1,8 @@
 ---
+// Fuente Cinzel alojada en la propia web (sin enviar datos a Google)
+import '@fontsource/cinzel/500.css';
+import '@fontsource/cinzel/600.css';
+import '@fontsource/cinzel/700.css';
 import escudo from '../images/escudo.png';
 
 interface Props {
@@ -28,9 +32,6 @@ const menu = [
     <meta name="referrer" content="no-referrer" />
     <title>{title} · Panel de la Hermandad</title>
     <link rel="icon" type="image/png" href="/images/escudo.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&display=swap" rel="stylesheet" />
   </head>
   <body class:list={[{ publico }]}>
     {publico ? (
@@ -94,6 +95,7 @@ const menu = [
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
 
   body {
     font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;

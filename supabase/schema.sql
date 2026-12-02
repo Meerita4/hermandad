@@ -43,6 +43,14 @@ as $$
   where u.id = auth.uid()
     and u.email_confirmed_at is not null
     and j.activo
+    -- Si tiene verificación en dos pasos, exigir que haya introducido el código
+    and (
+      coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
+      or not exists (
+        select 1 from auth.mfa_factors f
+        where f.user_id = u.id and f.status = 'verified'
+      )
+    )
   limit 1
 $$;
 

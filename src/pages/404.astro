@@ -1,0 +1,94 @@
+---
+import Layout from '../layouts/Layout.astro';
+import escudo from '../images/escudo.png';
+---
+
+<Layout
+  title="Página no encontrada | Hermandad de Santa Ángela"
+  description="La página que buscas no existe o ha cambiado de dirección."
+>
+  <main class="error-page">
+    <img src={escudo.src} alt="Escudo de la Hermandad de Santa Ángela" width="110" height="110" loading="lazy" decoding="async" />
+    <p class="codigo">404</p>
+    <h1>Página no encontrada</h1>
+    <p class="texto">
+      Lo sentimos, la página que buscas no existe o ha cambiado de dirección.
+    </p>
+    <div class="botones">
+      <a href="/" class="btn btn-principal">Volver al inicio</a>
+      <a href="/noticias" class="btn btn-secundario">Ver noticias</a>
+    </div>
+  </main>
+</Layout>
+
+<style>
+  .error-page {
+    min-height: 60vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 4rem 1.25rem;
+  }
+
+  .error-page img {
+    margin-bottom: 1rem;
+  }
+
+  .codigo {
+    font-family: 'Cinzel', serif;
+    font-size: 4.5rem;
+    font-weight: 700;
+    line-height: 1;
+    color: #800020;
+  }
+
+  h1 {
+    font-family: 'Cinzel', serif;
+    font-size: 1.8rem;
+    color: #333;
+    margin: 0.75rem 0;
+  }
+
+  .texto {
+    color: #666;
+    max-width: 460px;
+    line-height: 1.7;
+    margin-bottom: 2rem;
+  }
+
+  .botones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: center;
+  }
+
+  .btn {
+    font-family: 'Cinzel', serif;
+    font-weight: 600;
+    padding: 0.75rem 1.75rem;
+    border-radius: 6px;
+    border: 2px solid #800020;
+    transition: background-color 0.2s, color 0.2s;
+  }
+
+  .btn-principal {
+    background: #800020;
+    color: #fff;
+  }
+
+  .btn-principal:hover {
+    background: #5c0017;
+  }
+
+  .btn-secundario {
+    color: #800020;
+  }
+
+  .btn-secundario:hover {
+    background: #800020;
+    color: #fff;
+  }
+</style>

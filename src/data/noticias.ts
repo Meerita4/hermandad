@@ -5,7 +5,8 @@
 //    1. Copia uno de los bloques { ... } de abajo y pégalo al principio de la lista.
 //    2. Cambia sus datos (slug, título, fechas, imagen y resumen).
 //    3. Crea su página en src/pages/noticias/<slug>.astro (copia una existente).
-//    4. Sube la foto a public/images/.
+//    4. Sube la foto (JPEG) a public/images/ y ejecuta  npm run imagenes
+//       para crear sus versiones ligeras (WebP). Si no lo haces, se usa la JPEG.
 //
 //  Se ordenan solas por "fechaOrden" (la más reciente primero).
 //  La página de inicio muestra las más recientes y /noticias muestra todas.

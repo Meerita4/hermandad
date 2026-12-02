@@ -2,42 +2,47 @@
 import Layout from '../layouts/Layout.astro';
 import NoticiasGrid from '../components/NoticiasGrid.astro';
 import HazteHermano from '../components/HazteHermano.astro';
+import { webpSrcset } from '../lib/imagenes';
 import { noticiasOrdenadas, NOTICIAS_EN_INICIO } from '../data/noticias';
 ---
 
 <Layout 
   title="Hermandad Sacramental de Santa Ángela de la Cruz | Sanlúcar de Barrameda"
-  description="Web oficial de la Hermandad Sacramental del Santísimo Cristo del Amor y Humildad ante Caifás y María Santísima de las Nieves. Parroquia de Santa Ángela, Dehesilla, Sanlúcar de Barrameda."
+  description="Web oficial de la Hermandad Sacramental del Santísimo Cristo del Amor y Humildad ante Caifás y María Santísima de la Salud y Esperanza. Parroquia de Santa Ángela, Dehesilla, Sanlúcar de Barrameda."
   canonical="/"
 >
   <main>
-    <div class="carousel-container">
+    <section class="carousel-container" aria-roledescription="carrusel" aria-label="Fotografías de la Hermandad">
       <div class="carousel">
-        <div class="carousel-slide active">
-          <img src="/images/ayh1.jpeg" alt="Imagen 1">
+        <div class="carousel-slide active" role="group" aria-roledescription="diapositiva" aria-label="1 de 5">
+          <picture><source type="image/webp" srcset={webpSrcset("/images/ayh1.jpeg", 1600)} sizes="100vw"><img src="/images/ayh1.jpeg" alt="El paso de misterio del Santísimo Cristo del Amor y Humildad ante Caifás por las calles de la Dehesilla" width="1600" height="1084" fetchpriority="high" decoding="async"></picture>
         </div>
-        <div class="carousel-slide">
-          <img src="/images/ayh2.jpeg" alt="Imagen 2">
+        <div class="carousel-slide" role="group" aria-roledescription="diapositiva" aria-label="2 de 5">
+          <picture><source type="image/webp" srcset={webpSrcset("/images/ayh2.jpeg", 1600)} sizes="100vw"><img src="/images/ayh2.jpeg" alt="El paso de misterio saliendo por la puerta de la Parroquia de Santa Ángela de la Cruz y San Antonio Abad" width="1600" height="1084" loading="lazy" decoding="async"></picture>
         </div>
-        <div class="carousel-slide">
-          <img src="/images/ayh3.jpeg" alt="Imagen 3">
+        <div class="carousel-slide" role="group" aria-roledescription="diapositiva" aria-label="3 de 5">
+          <picture><source type="image/webp" srcset={webpSrcset("/images/ayh3.jpeg", 1600)} sizes="100vw"><img src="/images/ayh3.jpeg" alt="El Señor en su paso, rodeado de fieles durante la salida procesional" width="1600" height="1112" loading="lazy" decoding="async"></picture>
         </div>
-        <div class="carousel-slide">
-          <img src="/images/ayh4.jpeg" alt="Imagen 4">
+        <div class="carousel-slide" role="group" aria-roledescription="diapositiva" aria-label="4 de 5">
+          <picture><source type="image/webp" srcset={webpSrcset("/images/ayh4.jpeg", 1600)} sizes="100vw"><img src="/images/ayh4.jpeg" alt="Primer plano del Santísimo Cristo del Amor y Humildad ante Caifás con sus potencias" width="1600" height="1066" loading="lazy" decoding="async"></picture>
         </div>
-        <div class="carousel-slide">
-          <img src="/images/ayh5.jpeg" alt="Imagen 5">
+        <div class="carousel-slide" role="group" aria-roledescription="diapositiva" aria-label="5 de 5">
+          <picture><source type="image/webp" srcset={webpSrcset("/images/ayh5.jpeg", 1600)} sizes="100vw"><img src="/images/ayh5.jpeg" alt="El paso de misterio en el interior de la Parroquia de Santa Ángela de la Cruz" width="1600" height="1066" loading="lazy" decoding="async"></picture>
         </div>
       </div>
-      
+
       <div class="carousel-indicators">
-        <span class="indicator active" data-slide="0"></span>
-        <span class="indicator" data-slide="1"></span>
-        <span class="indicator" data-slide="2"></span>
-        <span class="indicator" data-slide="3"></span>
-        <span class="indicator" data-slide="4"></span>
+        <button type="button" class="indicator active" data-slide="0" aria-label="Ver foto 1" aria-current="true"></button>
+        <button type="button" class="indicator" data-slide="1" aria-label="Ver foto 2"></button>
+        <button type="button" class="indicator" data-slide="2" aria-label="Ver foto 3"></button>
+        <button type="button" class="indicator" data-slide="3" aria-label="Ver foto 4"></button>
+        <button type="button" class="indicator" data-slide="4" aria-label="Ver foto 5"></button>
       </div>
-    </div>
+
+      <button type="button" class="carousel-pausa" aria-label="Pausar el pase de fotos" aria-pressed="false">
+        <span class="icono-pausa" aria-hidden="true"></span>
+      </button>
+    </section>
 
     <HazteHermano />
 
@@ -101,6 +106,8 @@ import { noticiasOrdenadas, NOTICIAS_EN_INICIO } from '../data/noticias';
   .indicator {
     width: 12px;
     height: 12px;
+    padding: 0;
+    border: 0;
     border-radius: 50%;
     background-color: rgba(255, 255, 255, 0.5);
     cursor: pointer;
@@ -113,6 +120,55 @@ import { noticiasOrdenadas, NOTICIAS_EN_INICIO } from '../data/noticias';
 
   .indicator:hover {
     background-color: rgba(255, 255, 255, 0.8);
+  }
+
+  .indicator:focus-visible,
+  .carousel-pausa:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+  }
+
+  .carousel-pausa {
+    position: absolute;
+    right: 1rem;
+    bottom: 0.75rem;
+    z-index: 11;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 0;
+    background: rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: background-color 0.2s;
+  }
+
+  .carousel-pausa:hover {
+    background: rgba(0, 0, 0, 0.55);
+  }
+
+  /* icono: dos barras (pausa) o triángulo (reanudar) */
+  .icono-pausa {
+    width: 10px;
+    height: 12px;
+    border-left: 3px solid #fff;
+    border-right: 3px solid #fff;
+  }
+
+  .carousel-pausa.pausado .icono-pausa {
+    width: 0;
+    height: 0;
+    border-style: solid;
+    border-width: 6px 0 6px 10px;
+    border-color: transparent transparent transparent #fff;
+    margin-left: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .carousel-slide {
+      transition: none;
+    }
   }
 
   /* Sección de Noticias */
@@ -195,52 +251,64 @@ import { noticiasOrdenadas, NOTICIAS_EN_INICIO } from '../data/noticias';
 </style>
 
 <script>
-  let currentSlide = 0;
-  const slides = document.querySelectorAll('.carousel-slide');
-  const indicators = document.querySelectorAll('.indicator');
-  const totalSlides = slides.length;
-  let autoplayInterval: number;
+  const slides = document.querySelectorAll<HTMLElement>('.carousel-slide');
+  const indicators = document.querySelectorAll<HTMLButtonElement>('.indicator');
+  const pausa = document.querySelector<HTMLButtonElement>('.carousel-pausa');
+  const contenedor = document.querySelector<HTMLElement>('.carousel-container');
+  const total = slides.length;
+  const sinAnimaciones = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let actual = 0;
+  let intervalo: ReturnType<typeof setInterval> | undefined;
+  let pausadoPorUsuario = sinAnimaciones;
 
-  function showSlide(index: number) {
-    slides.forEach(slide => slide.classList.remove('active'));
-    indicators.forEach(indicator => indicator.classList.remove('active'));
-    
-    currentSlide = (index + totalSlides) % totalSlides;
-    
-    slides[currentSlide].classList.add('active');
-    indicators[currentSlide].classList.add('active');
-  }
-
-  function nextSlide() {
-    showSlide(currentSlide + 1);
-  }
-
-  function prevSlide() {
-    showSlide(currentSlide - 1);
-  }
-
-  function startAutoplay() {
-    autoplayInterval = setInterval(nextSlide, 3000);
-  }
-
-  function stopAutoplay() {
-    clearInterval(autoplayInterval);
-  }
-
-  // Event listeners
-  indicators.forEach((indicator, index) => {
-    indicator.addEventListener('click', () => {
-      showSlide(index);
-      stopAutoplay();
-      startAutoplay();
+  function mostrar(indice: number) {
+    actual = (indice + total) % total;
+    slides.forEach((s, i) => s.classList.toggle('active', i === actual));
+    indicators.forEach((d, i) => {
+      d.classList.toggle('active', i === actual);
+      if (i === actual) d.setAttribute('aria-current', 'true');
+      else d.removeAttribute('aria-current');
     });
+  }
+
+  function iniciar() {
+    detener();
+    if (!pausadoPorUsuario) intervalo = setInterval(() => mostrar(actual + 1), 5000);
+  }
+
+  function detener() {
+    clearInterval(intervalo);
+  }
+
+  function pintarPausa() {
+    pausa?.setAttribute('aria-pressed', String(pausadoPorUsuario));
+    pausa?.setAttribute('aria-label', pausadoPorUsuario ? 'Reanudar el pase de fotos' : 'Pausar el pase de fotos');
+    pausa?.classList.toggle('pausado', pausadoPorUsuario);
+  }
+
+  indicators.forEach((d, i) => d.addEventListener('click', () => { mostrar(i); iniciar(); }));
+
+  pausa?.addEventListener('click', () => {
+    pausadoPorUsuario = !pausadoPorUsuario;
+    pintarPausa();
+    iniciar();
   });
 
-  // Start autoplay
-  startAutoplay();
+  // Flechas del teclado cuando el foco está en el carrusel
+  contenedor?.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') { mostrar(actual + 1); iniciar(); }
+    if (e.key === 'ArrowLeft') { mostrar(actual - 1); iniciar(); }
+  });
 
-  // Pause on hover
-  const carouselContainer = document.querySelector('.carousel-container');
-  carouselContainer?.addEventListener('mouseenter', stopAutoplay);
-  carouselContainer?.addEventListener('mouseleave', startAutoplay);
+  // Se detiene al pasar el ratón o al enfocar con el teclado
+  contenedor?.addEventListener('mouseenter', detener);
+  contenedor?.addEventListener('mouseleave', iniciar);
+  contenedor?.addEventListener('focusin', detener);
+  contenedor?.addEventListener('focusout', iniciar);
+
+  // No gastar batería si la pestaña no está visible
+  document.addEventListener('visibilitychange', () => (document.hidden ? detener() : iniciar()));
+
+  pintarPausa();
+  iniciar();
 </script>
