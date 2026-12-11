@@ -32,6 +32,15 @@ export interface Noticia {
 
 const noticias: Noticia[] = [
   {
+    slug: 'zambomba-navidena',
+    titulo: 'Zambombá Navideña',
+    fecha: '11 de diciembre de 2026',
+    fechaOrden: '2026-12-11',
+    imagen: '/images/zambomba.jpeg',
+    alt: 'Cartel de la Zambombá Navideña de la Hermandad de Santa Ángela',
+    resumen: 'Sábado 12 de diciembre, desde las 13:00 horas, en el Antiguo Patio «La Parra»: actuaciones en directo, ofertas en la barra y degustación gratuita de pestiños a las 18:00 h.',
+  },
+  {
     slug: 'i-aniversario-hermandad',
     titulo: 'I Aniversario de la Hermandad',
     fecha: '23 de noviembre de 2026',
