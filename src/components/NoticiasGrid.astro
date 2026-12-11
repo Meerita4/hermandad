@@ -7,6 +7,9 @@ interface Props {
 }
 
 const { noticias } = Astro.props;
+
+/** Versión ligera de la foto para el fondo difuminado de la tarjeta. */
+const fondo = (src: string) => (webpSrcset(src) ? src.replace(/\.jpe?g$/i, '-800.webp') : src);
 ---
 
 {noticias.length > 0 ? (
@@ -14,14 +17,14 @@ const { noticias } = Astro.props;
     {noticias.map((n) => (
       <a href={`/noticias/${n.slug}`} class="noticia-card-link">
         <article class="noticia-card">
-          <div class="noticia-imagen">
+          <div class="noticia-imagen" style={`--fondo: url('${fondo(n.imagen)}');`}>
             <picture>
               <source type="image/webp" srcset={webpSrcset(n.imagen, 1600)} sizes="(max-width: 768px) 100vw, 400px" />
               <img
               src={n.imagen}
               alt={n.alt}
               loading="lazy"
-              style={n.posicionImagen ? `object-position: ${n.posicionImagen};` : undefined}
+              decoding="async"
               />
             </picture>
           </div>
@@ -65,16 +68,34 @@ const { noticias } = Astro.props;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   }
 
+  /* La foto se ve entera (sin recortes), sobre un fondo difuminado de la misma foto */
   .noticia-imagen {
+    position: relative;
     width: 100%;
-    height: 200px;
+    height: 280px;
     overflow: hidden;
+    background: #2b1a1a;
+  }
+
+  .noticia-imagen::before {
+    content: '';
+    position: absolute;
+    inset: -30px;
+    background: var(--fondo) center / cover no-repeat;
+    filter: blur(20px) brightness(0.65);
+  }
+
+  .noticia-imagen picture {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
   }
 
   .noticia-imagen img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
   }
 
   .noticia-fecha {
@@ -126,7 +147,7 @@ const { noticias } = Astro.props;
     }
 
     .noticia-imagen {
-      height: 180px;
+      height: 320px;
     }
   }
 
