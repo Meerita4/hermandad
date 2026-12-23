@@ -313,14 +313,19 @@ export function columnasDeAnios(filas: Record<string, string>[]): number[] {
 /** Convierte dd/mm/aaaa o aaaa-mm-dd a aaaa-mm-dd (o null). */
 export function aFechaISO(t: string | undefined): string | null {
   if (!t) return null;
+  t = t.trim();
+  let a: string, m: string, d: string;
   const iso = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (iso) return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
   const es = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/);
-  if (es) {
-    const a = es[3].length === 2 ? `19${es[3]}` : es[3];
-    return `${a}-${es[2].padStart(2, '0')}-${es[1].padStart(2, '0')}`;
-  }
-  return null;
+  if (iso) [, a, m, d] = iso;
+  else if (es) {
+    [, d, m, a] = es;
+    if (a.length === 2) a = `19${a}`;
+  } else return null;
+  // Descarta fechas imposibles (p. ej. 30/02 o 31/04)
+  const f = new Date(Date.UTC(Number(a), Number(m) - 1, Number(d)));
+  if (f.getUTCFullYear() !== Number(a) || f.getUTCMonth() !== Number(m) - 1 || f.getUTCDate() !== Number(d)) return null;
+  return `${a}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
 }
 
 /** Abre un <dialog> y resuelve con los datos del formulario al guardar, o null al cancelar. */
