@@ -228,14 +228,22 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
 
     const anios = columnasDeAnios(filas);
     const bajas = new Map<number, number>(); // numero -> primer año con BAJA
+    const fechasMalas: string[] = [];
+    const leerFecha = (f: Record<string, string>, claves: string[], quien: string) => {
+      const t = valorCSV(f, ...claves);
+      const iso = aFechaISO(t ?? undefined);
+      if (t && !iso) fechasMalas.push(`${quien}: «${t}»`);
+      return iso;
+    };
     const leidos = filas.map((f) => {
       const ape = valorCSV(f, ...C.apellidos) ?? [valorCSV(f, ...C.ape1), valorCSV(f, ...C.ape2)].filter(Boolean).join(' ');
       const numero = Number(valorCSV(f, ...C.numero)) || null;
       const h: Record<string, unknown> = { numero, nombre: valorCSV(f, 'nombre'), apellidos: ape || null };
+      const quien = `${numero ? `Nº ${numero} ` : ''}${h.nombre ?? ''} ${ape}`.trim();
       // Solo se envían las columnas que vienen en el archivo, para no borrar datos que ya estén en el panel
       if (hay(...C.dni)) h.dni = valorCSV(f, ...C.dni);
-      if (hay(...C.nac)) h.fecha_nacimiento = aFechaISO(valorCSV(f, ...C.nac) ?? undefined);
-      if (hay(...C.alta)) h.fecha_alta = aFechaISO(valorCSV(f, ...C.alta) ?? undefined);
+      if (hay(...C.nac)) h.fecha_nacimiento = leerFecha(f, C.nac, quien);
+      if (hay(...C.alta)) h.fecha_alta = leerFecha(f, C.alta, quien);
       if (hay(...C.telefono)) h.telefono = valorCSV(f, ...C.telefono);
       if (hay(...C.email)) h.email = valorCSV(f, ...C.email)?.toLowerCase() ?? null;
       if (hay(...C.direccion)) h.direccion = valorCSV(f, ...C.direccion);
@@ -261,6 +269,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       `Se van a importar ${leidos.length} hermanos:\n` +
       `· ${leidos.length - actualizar} nuevos\n· ${actualizar} ya existen (mismo nº) y se actualizarán sus datos` +
       (bajas.size ? `\n· ${bajas.size} aparecen como BAJA y se marcarán como baja` : '') +
+      (fechasMalas.length ? `\n\n⚠ Fechas imposibles que se dejarán en blanco (corrígelas luego en su ficha):\n${fechasMalas.slice(0, 10).join('\n')}${fechasMalas.length > 10 ? `\n… y ${fechasMalas.length - 10} más` : ''}` : '') +
       `\n\n¿Continuar?`)) return;
 
     try {
