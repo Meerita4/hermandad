@@ -38,9 +38,10 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     </table>
   </div>
   <p class="ayuda" style="margin-top:.75rem">
-    Para importar: guarda tu Excel como CSV con columnas como
-    <code>numero; nombre; apellidos; dni; fecha_nacimiento; fecha_alta; telefono; email; direccion; localidad; codigo_postal</code>.
-    Las fechas pueden ir como dd/mm/aaaa.
+    Para importar: en Excel, <em>Archivo → Guardar como → CSV</em>. Sirve directamente el Excel de cuotas de la hermandad
+    (Nº · 1º apellido · 2º apellido · Nombre · DNI · Fecha nac. · Fecha de alta · años). También admite columnas
+    <code>telefono; email; direccion; localidad; codigo_postal</code>. Si un hermano ya existe (mismo nº) se actualizan sus datos;
+    los que tengan «BAJA» en algún año se marcan como baja. Las cuotas se importan desde la página <a href="/admin/cuotas">Cuotas</a>.
   </p>
 
   <dialog id="dialogo">
@@ -75,7 +76,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   import { supabase } from '../../lib/supabase';
   import {
     requerirSesion, puedeEditar, esc, fecha, normalizar, aviso, traducirError, traerTodo,
-    descargarCSV, leerCSV, aFechaISO, abrirDialogo, rellenarFormulario, formularioAObjeto,
+    descargarCSV, leerCSV, leerArchivoTexto, valorCSV, leerCasillaCuota, columnasDeAnios, aFechaISO, abrirDialogo, rellenarFormulario, formularioAObjeto,
   } from '../../lib/admin';
 
   interface Hermano {
@@ -204,36 +205,83 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     const archivo = input.files?.[0];
     input.value = '';
     if (!archivo) return;
-    const filas = leerCSV(await archivo.text());
-    const v = (f: Record<string, string>, ...claves: string[]) => {
-      for (const k of claves) if (f[k]) return f[k];
-      return null;
+    const filas = leerCSV(await leerArchivoTexto(archivo));
+    const cab = new Set(Object.keys(filas[0] ?? {}));
+    const hay = (...k: string[]) => k.some((x) => cab.has(x));
+
+    // Columnas admitidas (incluye el formato del Excel de la hermandad:
+    // Nº sin título · 1º APELLIDO · 2º APELLIDO · NOMBRE · DNI · FECHA NAC. · FECHA DE ALTA · años)
+    const C = {
+      numero: ['numero', 'n', 'no', 'n_hermano', 'num', '_0'],
+      ape1: ['1_apellido', 'primer_apellido', 'apellido1', 'apellido_1'],
+      ape2: ['2_apellido', 'segundo_apellido', 'apellido2', 'apellido_2'],
+      apellidos: ['apellidos', 'apellido'],
+      dni: ['dni', 'nif'],
+      nac: ['fecha_nacimiento', 'fecha_nac', 'nacimiento', 'f_nac'],
+      alta: ['fecha_alta', 'fecha_de_alta', 'alta', 'antiguedad'],
+      telefono: ['telefono', 'movil', 'tlf'],
+      email: ['email', 'correo'],
+      direccion: ['direccion', 'domicilio'],
+      localidad: ['localidad', 'poblacion'],
+      cp: ['codigo_postal', 'cp'],
     };
-    const nuevos = filas.map((f) => ({
-      numero: Number(v(f, 'numero', 'n', 'no', 'n_hermano', 'num')) || null,
-      nombre: v(f, 'nombre'),
-      apellidos: v(f, 'apellidos', 'apellido'),
-      dni: v(f, 'dni', 'nif'),
-      fecha_nacimiento: aFechaISO(v(f, 'fecha_nacimiento', 'nacimiento') ?? undefined),
-      fecha_alta: aFechaISO(v(f, 'fecha_alta', 'alta', 'antiguedad') ?? undefined),
-      telefono: v(f, 'telefono', 'movil', 'tlf'),
-      email: v(f, 'email', 'correo')?.toLowerCase() ?? null,
-      direccion: v(f, 'direccion', 'domicilio'),
-      localidad: v(f, 'localidad', 'poblacion') ?? 'Sanlúcar de Barrameda',
-      codigo_postal: v(f, 'codigo_postal', 'cp'),
-    })).filter((h) => h.nombre && h.apellidos);
 
-    if (!nuevos.length) return aviso('No se han encontrado filas válidas. Revisa que haya columnas "nombre" y "apellidos".', 'error');
-    if (!confirm(`Se van a importar ${nuevos.length} hermanos. ¿Continuar?`)) return;
-
-    for (let i = 0; i < nuevos.length; i += 500) {
-      const { error } = await supabase.from('hermanos').insert(nuevos.slice(i, i + 500));
-      if (error) {
-        aviso(`Error al importar (a partir de la fila ${i + 1}): ${traducirError(error)}`, 'error');
-        return cargar();
+    const anios = columnasDeAnios(filas);
+    const bajas = new Map<number, number>(); // numero -> primer año con BAJA
+    const leidos = filas.map((f) => {
+      const ape = valorCSV(f, ...C.apellidos) ?? [valorCSV(f, ...C.ape1), valorCSV(f, ...C.ape2)].filter(Boolean).join(' ');
+      const numero = Number(valorCSV(f, ...C.numero)) || null;
+      const h: Record<string, unknown> = { numero, nombre: valorCSV(f, 'nombre'), apellidos: ape || null };
+      // Solo se envían las columnas que vienen en el archivo, para no borrar datos que ya estén en el panel
+      if (hay(...C.dni)) h.dni = valorCSV(f, ...C.dni);
+      if (hay(...C.nac)) h.fecha_nacimiento = aFechaISO(valorCSV(f, ...C.nac) ?? undefined);
+      if (hay(...C.alta)) h.fecha_alta = aFechaISO(valorCSV(f, ...C.alta) ?? undefined);
+      if (hay(...C.telefono)) h.telefono = valorCSV(f, ...C.telefono);
+      if (hay(...C.email)) h.email = valorCSV(f, ...C.email)?.toLowerCase() ?? null;
+      if (hay(...C.direccion)) h.direccion = valorCSV(f, ...C.direccion);
+      if (hay(...C.localidad)) h.localidad = valorCSV(f, ...C.localidad) ?? 'Sanlúcar de Barrameda';
+      if (hay(...C.cp)) h.codigo_postal = valorCSV(f, ...C.cp);
+      if (numero) {
+        const conBaja = anios.filter((a) => leerCasillaCuota(f[String(a)]).tipo === 'baja');
+        if (conBaja.length) bajas.set(numero, Math.min(...conBaja));
       }
+      return h;
+    }).filter((h) => h.nombre && h.apellidos);
+
+    if (!leidos.length) return aviso('No se han encontrado filas válidas. Revisa que haya columnas de nombre y apellidos.', 'error');
+
+    const conNumero = leidos.filter((h) => h.numero);
+    const sinNumero = leidos.filter((h) => !h.numero);
+    const repetidos = conNumero.map((h) => h.numero).filter((n, i, t) => t.indexOf(n) !== i);
+    if (repetidos.length) return aviso(`El archivo tiene números de hermano repetidos: ${[...new Set(repetidos)].join(', ')}`, 'error');
+
+    const existentes = new Set(hermanos.map((h) => h.numero));
+    const actualizar = conNumero.filter((h) => existentes.has(h.numero as number)).length;
+    if (!confirm(
+      `Se van a importar ${leidos.length} hermanos:\n` +
+      `· ${leidos.length - actualizar} nuevos\n· ${actualizar} ya existen (mismo nº) y se actualizarán sus datos` +
+      (bajas.size ? `\n· ${bajas.size} aparecen como BAJA y se marcarán como baja` : '') +
+      `\n\n¿Continuar?`)) return;
+
+    try {
+      for (let i = 0; i < conNumero.length; i += 500) {
+        const { error } = await supabase.from('hermanos').upsert(conNumero.slice(i, i + 500), { onConflict: 'numero' });
+        if (error) throw error;
+      }
+      for (let i = 0; i < sinNumero.length; i += 500) {
+        const { error } = await supabase.from('hermanos').insert(sinNumero.slice(i, i + 500));
+        if (error) throw error;
+      }
+      for (const [numero, anioBaja] of bajas) {
+        const { error } = await supabase.from('hermanos')
+          .update({ activo: false, motivo_baja: `Baja (cuota ${anioBaja})` })
+          .eq('numero', numero).eq('activo', true);
+        if (error) throw error;
+      }
+      aviso(`${leidos.length} hermanos importados${bajas.size ? ` · ${bajas.size} bajas` : ''}`);
+    } catch (e: any) {
+      aviso(`Error al importar: ${traducirError(e)}`, 'error');
     }
-    aviso(`${nuevos.length} hermanos importados`);
     cargar();
   });
 

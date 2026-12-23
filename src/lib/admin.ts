@@ -253,8 +253,61 @@ export function leerCSV(texto: string): Record<string, string>[] {
 
   const [cab, ...resto] = filas.filter((f) => f.some((c) => c.trim()));
   if (!cab) return [];
-  const claves = cab.map((c) => normalizar(c.trim()).replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, ''));
+  // Las columnas sin título (o repetidas) se llaman _0, _1… para no pisarse
+  const vistas = new Set<string>();
+  const claves = cab.map((c, i) => {
+    let k = normalizar(c.trim()).replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '').replace(/^_+|_+$/g, '');
+    if (!k || vistas.has(k)) k = `_${i}`;
+    vistas.add(k);
+    return k;
+  });
   return resto.map((f) => Object.fromEntries(claves.map((k, i) => [k, (f[i] ?? '').trim()])));
+}
+
+/** Lee un archivo de texto: UTF-8 o, si no lo es (CSV guardado desde Excel en Windows), Windows-1252. */
+export async function leerArchivoTexto(archivo: File): Promise<string> {
+  const bytes = await archivo.arrayBuffer();
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
+
+/** Valor de la primera columna existente y no vacía. */
+export function valorCSV(fila: Record<string, string>, ...claves: string[]): string | null {
+  for (const k of claves) if (fila[k]?.trim()) return fila[k].trim().replace(/\s+/g, ' ');
+  return null;
+}
+
+/** Interpreta una casilla de año del Excel de cuotas de la hermandad. */
+export type CasillaCuota =
+  | { tipo: 'vacia' }
+  | { tipo: 'baja' }
+  | { tipo: 'cuota'; pagado: boolean; metodo: string | null; notas: string | null };
+
+export function leerCasillaCuota(texto: string | undefined): CasillaCuota {
+  const original = (texto ?? '').trim().replace(/\s+/g, ' ');
+  const t = normalizar(original);
+  if (!t) return { tipo: 'vacia' };
+  if (t === 'baja') return { tipo: 'baja' };
+  if (t === 'pagado' || t === 'pagada' || t === 'si') return { tipo: 'cuota', pagado: true, metodo: null, notas: null };
+  if (t === 'banco') return { tipo: 'cuota', pagado: true, metodo: 'transferencia', notas: 'BANCO' };
+  if (t.startsWith('nuev')) return { tipo: 'cuota', pagado: true, metodo: null, notas: 'NUEV@ HN@' };
+  if (t === 'pendiente' || t === 'no') return { tipo: 'cuota', pagado: false, metodo: null, notas: null };
+  return { tipo: 'cuota', pagado: false, metodo: null, notas: original.slice(0, 500) };
+}
+
+/** Texto de una cuota tal y como se escribe en el Excel de la hermandad. */
+export function textoCasillaCuota(c: { pagado: boolean; notas: string | null } | undefined): string {
+  if (!c) return '';
+  if (c.notas) return c.notas;
+  return c.pagado ? 'PAGADO' : '';
+}
+
+/** Columnas de años (2022, 2023…) de un CSV leído con leerCSV. */
+export function columnasDeAnios(filas: Record<string, string>[]): number[] {
+  return Object.keys(filas[0] ?? {}).filter((k) => /^(19|20)\d\d$/.test(k)).map(Number).sort((a, b) => b - a);
 }
 
 /** Convierte dd/mm/aaaa o aaaa-mm-dd a aaaa-mm-dd (o null). */

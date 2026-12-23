@@ -6,7 +6,12 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   <h1>Cuotas</h1>
   <p class="subtitulo">Control de pagos de los hermanos por año</p>
 
-  <div class="rejilla" style="margin-bottom:1.25rem">
+  <div class="pestanas" role="tablist" aria-label="Vista">
+    <button type="button" class="pestana activa" data-vista="anio" role="tab" aria-selected="true">Por año</button>
+    <button type="button" class="pestana" data-vista="historico" role="tab" aria-selected="false">Todos los años (como el Excel)</button>
+  </div>
+
+  <div class="rejilla solo-anio" style="margin-bottom:1.25rem">
     <div class="tarjeta"><div class="dato" id="t-pagadas">–</div><div class="dato-etq">Pagadas</div></div>
     <div class="tarjeta"><div class="dato" id="t-pendientes">–</div><div class="dato-etq">Pendientes</div></div>
     <div class="tarjeta"><div class="dato" id="t-recaudado">–</div><div class="dato-etq">Recaudado</div></div>
@@ -14,25 +19,41 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   </div>
 
   <div class="barra">
-    <select id="anio" aria-label="Año"></select>
+    <select id="anio" class="solo-anio" aria-label="Año"></select>
     <input class="crece" type="search" id="buscar" placeholder="Buscar hermano…" />
-    <select id="filtro" aria-label="Filtrar">
+    <select id="filtro-hist" class="solo-hist" aria-label="Filtrar hermanos" hidden>
+      <option value="activos">Hermanos activos</option>
+      <option value="todos">Todos (también bajas)</option>
+      <option value="deben">Con alguna cuota pendiente</option>
+    </select>
+    <select id="filtro" class="solo-anio" aria-label="Filtrar">
       <option value="todas">Todas</option>
       <option value="pendientes">Pendientes</option>
       <option value="pagadas">Pagadas</option>
     </select>
-    <select id="metodo-defecto" aria-label="Forma de pago al marcar" title="Forma de pago que se guarda al marcar como pagada" data-editar hidden>
+    <select id="metodo-defecto" class="solo-anio" aria-label="Forma de pago al marcar" title="Forma de pago que se guarda al marcar como pagada" data-editar hidden>
       <option value="efectivo">Al marcar: efectivo</option>
       <option value="transferencia">Al marcar: transferencia</option>
       <option value="domiciliacion">Al marcar: domiciliación</option>
       <option value="bizum">Al marcar: Bizum</option>
       <option value="otro">Al marcar: otro</option>
     </select>
-    <button class="btn" id="btn-generar" data-editar hidden>Generar cuotas del año</button>
+    <button class="btn solo-anio" id="btn-generar" data-editar hidden>Generar cuotas del año</button>
     <button class="btn btn-sec" id="btn-exportar">Exportar Excel</button>
+    <label class="btn btn-sec" data-editar hidden>
+      Importar Excel
+      <input type="file" id="importar" accept=".csv,text/csv" hidden />
+    </label>
   </div>
 
-  <div class="tabla-env">
+  <div class="tabla-env solo-hist" hidden>
+    <table class="tabla-hist">
+      <thead id="cab-hist"></thead>
+      <tbody id="tabla-hist"><tr><td class="vacio">Cargando…</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="tabla-env solo-anio">
     <table>
       <thead>
         <tr>
@@ -49,6 +70,29 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       <tbody id="tabla"><tr><td colspan="8" class="vacio">Cargando…</td></tr></tbody>
     </table>
   </div>
+
+  <p class="ayuda" style="margin-top:.75rem">
+    <strong>Importar Excel:</strong> guarda el Excel de cuotas como CSV (<em>Archivo → Guardar como → CSV</em>) y súbelo aquí.
+    Antes hay que importar los hermanos en la página <a href="/admin/hermanos">Hermanos</a>, porque las cuotas se unen por el nº de hermano.
+    Casillas: <code>PAGADO</code> = pagada · <code>BANCO</code> = pagada por banco · <code>NUEV@ HN@</code> = hermano nuevo ese año (cuenta como pagada) ·
+    <code>BAJA</code> = no se crea cuota · cualquier otro texto se guarda como nota y la cuota queda pendiente.
+  </p>
+
+  <dialog id="dialogo-importar">
+    <form>
+      <h2>Importar cuotas</h2>
+      <p class="ayuda" id="importar-resumen"></p>
+      <div class="campos">
+        <label>Importe de la cuota anual (€) <input type="number" name="importe" min="0" step="0.01" required /></label>
+        <label class="check ancho"><input type="checkbox" name="vacias" checked /> Las casillas vacías, crearlas como <strong>pendientes</strong> (solo desde el año de alta del hermano)</label>
+      </div>
+      <p class="ayuda">Si un hermano ya tiene cuota en alguno de esos años, se sustituye por lo que diga el archivo.</p>
+      <div class="dialogo-pie">
+        <button type="button" class="btn btn-sec" data-cerrar>Cancelar</button>
+        <button type="submit" class="btn">Importar</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="dialogo-generar">
     <form>
@@ -92,11 +136,21 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   </dialog>
 </AdminLayout>
 
+<style is:global>
+  .pestanas { display: flex; gap: 0.25rem; margin-bottom: 1rem; border-bottom: 1px solid var(--borde); flex-wrap: wrap; }
+  .pestana { background: none; border: 0; border-bottom: 3px solid transparent; padding: 0.55rem 0.9rem; font: inherit; font-weight: 600; color: var(--suave); cursor: pointer; margin-bottom: -1px; }
+  .pestana.activa { color: var(--granate); border-bottom-color: currentColor; }
+  .tabla-hist td, .tabla-hist th { white-space: nowrap; }
+  .tabla-hist .etiqueta { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+  .etq-nuevo { background: #e6eefb; color: #1e4f9a; }
+</style>
+
 <script>
   import { supabase } from '../../lib/supabase';
   import {
     requerirSesion, puedeEditar, esc, fecha, euros, normalizar, aviso, traducirError, traerTodo,
     descargarCSV, abrirDialogo, rellenarFormulario, formularioAObjeto,
+    leerCSV, leerArchivoTexto, valorCSV, leerCasillaCuota, textoCasillaCuota, columnasDeAnios,
   } from '../../lib/admin';
 
   interface Cuota {
@@ -110,7 +164,15 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   let cuotas: Cuota[] = [];
   let editable = false;
 
+  interface HermanoMin { id: number; numero: number | null; nombre: string; apellidos: string; dni: string | null; fecha_nacimiento: string | null; fecha_alta: string | null; activo: boolean }
+  interface CuotaMin { hermano_id: number; anio: number; pagado: boolean; notas: string | null }
+  let vista: 'anio' | 'historico' = new URLSearchParams(location.search).get('vista') === 'historico' ? 'historico' : 'anio';
+  let hist: { hermanos: HermanoMin[]; cuotas: Map<string, CuotaMin>; anios: number[] } | null = null;
+
   const tabla = document.getElementById('tabla')!;
+  const tablaHist = document.getElementById('tabla-hist')!;
+  const cabHist = document.getElementById('cab-hist')!;
+  const filtroHist = document.getElementById('filtro-hist') as HTMLSelectElement;
   const selAnio = document.getElementById('anio') as HTMLSelectElement;
   const buscar = document.getElementById('buscar') as HTMLInputElement;
   const filtro = document.getElementById('filtro') as HTMLSelectElement;
@@ -244,24 +306,169 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     }
   });
 
+  // ---------- Vista «Todos los años» (como el Excel de la hermandad) ----------
+  async function cargarHistorico() {
+    try {
+      const [h, c] = await Promise.all([
+        traerTodo<HermanoMin>((a, b) => supabase.from('hermanos').select('id, numero, nombre, apellidos, dni, fecha_nacimiento, fecha_alta, activo').order('numero', { nullsFirst: false }).order('apellidos').range(a, b)),
+        traerTodo<CuotaMin>((a, b) => supabase.from('cuotas').select('hermano_id, anio, pagado, notas').range(a, b)),
+      ]);
+      const anios = [...new Set([actual, ...c.map((x) => x.anio)])].sort((x, y) => y - x);
+      hist = { hermanos: h, cuotas: new Map(c.map((x) => [`${x.hermano_id}-${x.anio}`, x])), anios };
+      pintarHistorico();
+    } catch (e: any) {
+      tablaHist.innerHTML = `<tr><td class="vacio">Error: ${esc(traducirError(e))}</td></tr>`;
+    }
+  }
+
+  function filtradosHistorico(): HermanoMin[] {
+    if (!hist) return [];
+    const q = normalizar(buscar.value.trim());
+    return hist.hermanos.filter((h) => {
+      if (filtroHist.value === 'activos' && !h.activo) return false;
+      if (filtroHist.value === 'deben' && !hist!.anios.some((a) => hist!.cuotas.get(`${h.id}-${a}`)?.pagado === false)) return false;
+      return !q || normalizar(`${h.numero ?? ''} ${h.nombre} ${h.apellidos} ${h.dni ?? ''}`).includes(q);
+    });
+  }
+
+  function celdaHistorico(c: CuotaMin | undefined): string {
+    if (!c) return '<td></td>';
+    const texto = textoCasillaCuota(c) || 'Pendiente';
+    const clase = c.pagado ? (c.notas === 'NUEV@ HN@' ? 'etq-nuevo' : 'etq-ok') : 'etq-no';
+    return `<td><span class="etiqueta ${clase}" title="${esc(texto)}">${esc(texto === 'NUEV@ HN@' ? 'Nuevo' : texto)}</span></td>`;
+  }
+
+  function pintarHistorico() {
+    if (!hist) return;
+    cabHist.innerHTML = `<tr><th>Nº</th><th>Apellidos</th><th>Nombre</th><th>Alta</th>${hist.anios.map((a) => `<th class="num">${a}</th>`).join('')}</tr>`;
+    const lista = filtradosHistorico();
+    if (!lista.length) {
+      tablaHist.innerHTML = `<tr><td colspan="${4 + hist.anios.length}" class="vacio">${hist.hermanos.length ? 'Ningún hermano coincide con el filtro.' : 'Todavía no hay hermanos.'}</td></tr>`;
+      return;
+    }
+    tablaHist.innerHTML = lista.map((h) => `<tr>
+      <td class="num">${esc(h.numero ?? '')}</td>
+      <td>${esc(h.apellidos)} ${h.activo ? '' : '<span class="etiqueta etq-neutra">Baja</span>'}</td>
+      <td>${esc(h.nombre)}</td>
+      <td>${esc(fecha(h.fecha_alta))}</td>
+      ${hist!.anios.map((a) => celdaHistorico(hist!.cuotas.get(`${h.id}-${a}`))).join('')}
+    </tr>`).join('');
+  }
+
+  function cambiarVista(v: typeof vista) {
+    vista = v;
+    document.querySelectorAll<HTMLElement>('.solo-anio').forEach((el) => (el.hidden = v !== 'anio' || (el.hasAttribute('data-editar') && !editable)));
+    document.querySelectorAll<HTMLElement>('.solo-hist').forEach((el) => (el.hidden = v !== 'historico'));
+    document.querySelectorAll<HTMLButtonElement>('[data-vista]').forEach((b) => {
+      b.classList.toggle('activa', b.dataset.vista === v);
+      b.setAttribute('aria-selected', String(b.dataset.vista === v));
+    });
+    const params = new URLSearchParams(location.search);
+    if (v === 'historico') params.set('vista', 'historico'); else params.delete('vista');
+    history.replaceState(null, '', `?${params}`);
+    if (v === 'historico') cargarHistorico(); else cargar();
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-vista]').forEach((b) => b.addEventListener('click', () => cambiarVista(b.dataset.vista as typeof vista)));
+  filtroHist.addEventListener('change', pintarHistorico);
+
   document.getElementById('btn-exportar')!.addEventListener('click', () => {
+    if (vista === 'historico' && hist) {
+      // Mismo formato que el Excel de la hermandad, para poder seguir usándolo
+      descargarCSV(`cuotas-todos-los-anios-${new Date().toISOString().slice(0, 10)}.csv`,
+        ['Nº', 'APELLIDOS', 'NOMBRE', 'DNI', 'FECHA NAC.', 'FECHA DE ALTA', ...hist.anios.map(String)],
+        filtradosHistorico().map((h) => [h.numero, h.apellidos, h.nombre, h.dni, fecha(h.fecha_nacimiento), fecha(h.fecha_alta),
+          ...hist!.anios.map((a) => textoCasillaCuota(hist!.cuotas.get(`${h.id}-${a}`)))]));
+      return;
+    }
     descargarCSV(`cuotas-${selAnio.value}-${filtro.value}.csv`,
       ['Nº', 'Apellidos', 'Nombre', 'Año', 'Importe', 'Pagada', 'Fecha de pago', 'Forma de pago', 'Notas'],
       filtradas().map((c) => [c.hermanos?.numero, c.hermanos?.apellidos, c.hermanos?.nombre, c.anio, String(c.importe).replace('.', ','),
         c.pagado ? 'Sí' : 'No', fecha(c.fecha_pago), METODOS[c.metodo ?? ''] ?? '', c.notas]));
   });
 
+  // ---------- Importar el Excel de cuotas ----------
+  document.getElementById('importar')!.addEventListener('change', async (ev) => {
+    const input = ev.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    input.value = '';
+    if (!archivo) return;
+    const filas = leerCSV(await leerArchivoTexto(archivo));
+    const anios = columnasDeAnios(filas);
+    if (!anios.length) return aviso('El archivo no tiene columnas de años (2025, 2026…).', 'error');
+
+    let hermanosBD: { id: number; numero: number | null; fecha_alta: string | null }[];
+    try {
+      hermanosBD = await traerTodo((a, b) => supabase.from('hermanos').select('id, numero, fecha_alta').range(a, b));
+    } catch (e: any) {
+      return aviso(traducirError(e), 'error');
+    }
+    const porNumero = new Map(hermanosBD.filter((h) => h.numero).map((h) => [h.numero!, h]));
+
+    const sinHermano: string[] = [];
+    const leidas = filas.map((f) => ({ f, numero: Number(valorCSV(f, 'numero', 'n', 'no', 'n_hermano', 'num', '_0')) || 0 }))
+      
+      // Filas vacías (solo con el nº, sin nombre) se ignoran
+      .filter(({ f }) => valorCSV(f, 'nombre', '1_apellido', 'apellidos'));
+    const validas = leidas.filter(({ f, numero }) => {
+      if (porNumero.has(numero)) return true;
+      sinHermano.push(numero ? `nº ${numero}` : (valorCSV(f, 'nombre') ?? '?'));
+      return false;
+    });
+    if (!validas.length) return aviso('Ningún nº de hermano del archivo existe en el panel. Importa primero los hermanos.', 'error');
+
+    const dialogo = document.getElementById('dialogo-importar') as HTMLDialogElement;
+    const form = dialogo.querySelector('form')!;
+    document.getElementById('importar-resumen')!.innerHTML =
+      `${validas.length} hermanos · años ${anios[anios.length - 1]}–${anios[0]}` +
+      (sinHermano.length ? `<br><strong>${sinHermano.length} filas se saltarán</strong> porque ese nº de hermano no existe en el panel: ${esc(sinHermano.slice(0, 15).join(', '))}${sinHermano.length > 15 ? '…' : ''}` : '');
+    rellenarFormulario(form, { importe: cuotas[0]?.importe ?? '', vacias: true });
+    const datos = await abrirDialogo(dialogo);
+    if (!datos) return;
+    const importe = Number(datos.get('importe'));
+    const crearVacias = datos.get('vacias') === 'on';
+
+    const nuevas: Record<string, unknown>[] = [];
+    for (const { f, numero } of validas) {
+      const h = porNumero.get(numero)!;
+      const anioAlta = h.fecha_alta ? Number(h.fecha_alta.slice(0, 4)) : 0;
+      const casillas = anios.map((a) => ({ a, c: leerCasillaCuota(f[String(a)]) }));
+      const conBaja = casillas.filter((x) => x.c.tipo === 'baja').map((x) => x.a);
+      const anioBaja = conBaja.length ? Math.min(...conBaja) : Infinity;
+      for (const { a, c } of casillas) {
+        if (c.tipo === 'baja') continue;
+        if (c.tipo === 'vacia') {
+          if (!crearVacias || a < anioAlta || a >= anioBaja) continue;
+          nuevas.push({ hermano_id: h.id, anio: a, importe, pagado: false, fecha_pago: null, metodo: null, notas: null });
+        } else {
+          nuevas.push({ hermano_id: h.id, anio: a, importe, pagado: c.pagado, fecha_pago: null, metodo: c.metodo, notas: c.notas });
+        }
+      }
+    }
+
+    try {
+      for (let i = 0; i < nuevas.length; i += 500) {
+        const { error } = await supabase.from('cuotas').upsert(nuevas.slice(i, i + 500), { onConflict: 'hermano_id,anio' });
+        if (error) throw error;
+      }
+      const pagadas = nuevas.filter((c) => c.pagado).length;
+      aviso(`${nuevas.length} cuotas importadas (${pagadas} pagadas, ${nuevas.length - pagadas} pendientes)`);
+    } catch (e: any) {
+      aviso(`Error al importar: ${traducirError(e)}`, 'error');
+    }
+    if (vista === 'historico') cargarHistorico(); else cargar();
+  });
+
   selAnio.addEventListener('change', () => {
     history.replaceState(null, '', `?anio=${selAnio.value}`);
     cargar();
   });
-  buscar.addEventListener('input', pintar);
+  buscar.addEventListener('input', () => (vista === 'historico' ? pintarHistorico() : pintar()));
   filtro.addEventListener('change', pintar);
 
   (async () => {
     const sesion = await requerirSesion();
     editable = puedeEditar(sesion.rol, 'cuotas');
     document.querySelectorAll<HTMLElement>('.barra [data-editar]').forEach((el) => (el.hidden = !editable));
-    cargar();
+    cambiarVista(vista);
   })();
 </script>
