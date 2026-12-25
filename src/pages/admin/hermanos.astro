@@ -12,6 +12,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       <option value="activos">Activos</option>
       <option value="bajas">Bajas</option>
       <option value="todos">Todos</option>
+      <option value="deben">Activos que deben alguna cuota (hasta este año)</option>
     </select>
     <button class="btn" id="btn-nuevo" data-editar hidden>+ Nuevo hermano</button>
     <button class="btn btn-sec" id="btn-exportar">Exportar Excel</button>
@@ -22,7 +23,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   </div>
 
   <div class="tabla-env">
-    <table>
+    <table class="tabla-compacta">
       <thead>
         <tr>
           <th>Nº</th>
@@ -30,11 +31,11 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
           <th>DNI</th>
           <th>Teléfono</th>
           <th>Alta</th>
-          <th id="th-cuota">Cuota</th>
+          <th class="th-anio" hidden></th>
           <th></th>
         </tr>
       </thead>
-      <tbody id="tabla"><tr><td colspan="7" class="vacio">Cargando…</td></tr></tbody>
+      <tbody id="tabla"><tr><td colspan="12" class="vacio">Cargando…</td></tr></tbody>
     </table>
   </div>
   <p class="ayuda" style="margin-top:.75rem">
@@ -86,9 +87,14 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     fecha_baja: string | null; motivo_baja: string | null; observaciones: string | null;
   }
 
-  const anio = new Date().getFullYear();
+  // Cuotas que se ven en la tabla: los 3 años anteriores, el actual y el siguiente
+  const actual = new Date().getFullYear();
+  const ANIOS = [actual - 3, actual - 2, actual - 1, actual, actual + 1];
+  interface CuotaMin { hermano_id: number; anio: number; pagado: boolean; notas: string | null }
   let hermanos: Hermano[] = [];
-  let cuotas = new Map<number, boolean>();
+  let cuotas = new Map<string, CuotaMin>();
+  const cuota = (h: Hermano, a: number) => cuotas.get(`${h.id}-${a}`);
+  const COLS = 6 + ANIOS.length;
   let editable = false;
 
   const tabla = document.getElementById('tabla')!;
@@ -101,13 +107,14 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     try {
       const [h, c] = await Promise.all([
         traerTodo<Hermano>((a, b) => supabase.from('hermanos').select('*').order('numero', { nullsFirst: false }).order('apellidos').range(a, b)),
-        traerTodo<{ hermano_id: number; pagado: boolean }>((a, b) => supabase.from('cuotas').select('hermano_id, pagado').eq('anio', anio).range(a, b)),
+        traerTodo<CuotaMin>((a, b) => supabase.from('cuotas').select('hermano_id, anio, pagado, notas')
+          .gte('anio', ANIOS[0]).lte('anio', ANIOS[ANIOS.length - 1]).range(a, b)),
       ]);
       hermanos = h;
-      cuotas = new Map(c.map((x) => [x.hermano_id, x.pagado]));
+      cuotas = new Map(c.map((x) => [`${x.hermano_id}-${x.anio}`, x]));
       pintar();
     } catch (e: any) {
-      tabla.innerHTML = `<tr><td colspan="7" class="vacio">Error: ${esc(traducirError(e))}</td></tr>`;
+      tabla.innerHTML = `<tr><td colspan="${COLS}" class="vacio">Error: ${esc(traducirError(e))}</td></tr>`;
     }
   }
 
@@ -116,6 +123,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     return hermanos.filter((h) => {
       if (filtro.value === 'activos' && !h.activo) return false;
       if (filtro.value === 'bajas' && h.activo) return false;
+      if (filtro.value === 'deben' && (!h.activo || !ANIOS.some((a) => a <= actual && cuota(h, a)?.pagado === false))) return false;
       if (!q) return true;
       return normalizar([h.numero, h.nombre, h.apellidos, h.dni, h.telefono, h.email].join(' ')).includes(q);
     });
@@ -127,27 +135,37 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     document.getElementById('resumen')!.textContent = `${activos} hermanos activos · ${hermanos.length - activos} bajas · mostrando ${lista.length}`;
 
     if (!lista.length) {
-      tabla.innerHTML = `<tr><td colspan="7" class="vacio">No hay hermanos que mostrar.</td></tr>`;
+      tabla.innerHTML = `<tr><td colspan="${COLS}" class="vacio">No hay hermanos que mostrar.</td></tr>`;
       return;
     }
     tabla.innerHTML = lista.map((h) => {
-      const c = cuotas.get(h.id);
-      const etiqueta = c === undefined
-        ? '<span class="etiqueta etq-neutra">Sin cuota</span>'
-        : c ? '<span class="etiqueta etq-ok">Pagada</span>' : '<span class="etiqueta etq-no">Pendiente</span>';
       return `<tr>
         <td class="num">${esc(h.numero ?? '')}</td>
-        <td>${esc(h.apellidos)}, ${esc(h.nombre)} ${h.activo ? '' : '<span class="etiqueta etq-neutra">Baja</span>'}</td>
+        <td class="celda-nombre">${esc(h.apellidos)}, ${esc(h.nombre)} ${h.activo ? '' : '<span class="etiqueta etq-neutra">Baja</span>'}</td>
         <td>${esc(h.dni)}</td>
         <td>${h.telefono ? `<a href="tel:${esc(h.telefono.replace(/\s/g, ''))}">${esc(h.telefono)}</a>` : ''}</td>
         <td>${esc(fecha(h.fecha_alta))}</td>
-        <td>${etiqueta}</td>
+        ${ANIOS.map((a) => celdaCuota(cuota(h, a))).join('')}
         <td class="acciones">
           <button class="btn-icono" data-ver="${h.id}" title="${editable ? 'Editar' : 'Ver'}">${editable ? '✎' : '👁'}</button>
           ${editable ? `<button class="btn-icono" data-borrar="${h.id}" title="Eliminar">🗑</button>` : ''}
         </td>
       </tr>`;
     }).join('');
+  }
+
+  function textoCuota(c: CuotaMin | undefined): string {
+    if (!c) return '';
+    if (c.notas === 'NUEV@ HN@') return 'Nuevo';
+    if (c.notas) return c.notas;
+    return c.pagado ? 'Pagada' : 'Pendiente';
+  }
+
+  function celdaCuota(c: CuotaMin | undefined): string {
+    if (!c) return '<td class="celda-cuota"><span class="etiqueta etq-neutra" title="Sin cuota">—</span></td>';
+    const clase = c.pagado ? (c.notas === 'NUEV@ HN@' ? 'etq-nuevo' : 'etq-ok') : 'etq-no';
+    const t = textoCuota(c);
+    return `<td class="celda-cuota"><span class="etiqueta ${clase}" title="${esc(`${c.anio}: ${t}${c.pagado ? '' : ' (pendiente)'}`)}">${esc(t)}</span></td>`;
   }
 
   async function editar(h?: Hermano) {
@@ -200,9 +218,9 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   document.getElementById('btn-exportar')!.addEventListener('click', () => {
     const lista = filtrados();
     descargarCSV(`hermanos-${new Date().toISOString().slice(0, 10)}.csv`,
-      ['Nº', 'Nombre', 'Apellidos', 'DNI', 'Fecha nacimiento', 'Fecha alta', 'Teléfono', 'Email', 'Dirección', 'Localidad', 'CP', 'Activo', 'Fecha baja', 'Motivo baja', `Cuota ${anio}`, 'Observaciones'],
+      ['Nº', 'Nombre', 'Apellidos', 'DNI', 'Fecha nacimiento', 'Fecha alta', 'Teléfono', 'Email', 'Dirección', 'Localidad', 'CP', 'Activo', 'Fecha baja', 'Motivo baja', ...ANIOS.map((a) => `Cuota ${a}`), 'Observaciones'],
       lista.map((h) => [h.numero, h.nombre, h.apellidos, h.dni, fecha(h.fecha_nacimiento), fecha(h.fecha_alta), h.telefono, h.email, h.direccion, h.localidad, h.codigo_postal,
-        h.activo ? 'Sí' : 'No', fecha(h.fecha_baja), h.motivo_baja, cuotas.get(h.id) === undefined ? '' : cuotas.get(h.id) ? 'Pagada' : 'Pendiente', h.observaciones]));
+        h.activo ? 'Sí' : 'No', fecha(h.fecha_baja), h.motivo_baja, ...ANIOS.map((a) => textoCuota(cuota(h, a))), h.observaciones]));
   });
 
   document.getElementById('importar')!.addEventListener('change', async (ev) => {
@@ -224,7 +242,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       dni: ['dni', 'nif'],
       nac: ['fecha_nacimiento', 'fecha_nac', 'nacimiento', 'f_nac'],
       alta: ['fecha_alta', 'fecha_de_alta', 'alta', 'antiguedad'],
-      telefono: ['telefono', 'movil', 'tlf'],
+      telefono: ['telefono', 'telefonos', 'movil', 'telefono_movil', 'tlf', 'tlfno', 'tfno', 'telf', 'tel', 'contacto'],
       email: ['email', 'correo'],
       direccion: ['direccion', 'domicilio'],
       localidad: ['localidad', 'poblacion'],
@@ -304,7 +322,13 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     editable = puedeEditar(sesion.rol, 'hermanos');
     document.querySelectorAll<HTMLElement>('.barra [data-editar]').forEach((el) => (el.hidden = !editable));
     (form.querySelector('[type=submit]') as HTMLElement).hidden = !editable;
-    document.getElementById('th-cuota')!.textContent = `Cuota ${anio}`;
+    const plantilla = document.querySelector<HTMLElement>('.th-anio')!;
+    plantilla.replaceWith(...ANIOS.map((a) => {
+      const th = document.createElement('th');
+      th.textContent = String(a);
+      th.title = `Cuota ${a}`;
+      return th;
+    }));
     cargar();
   })();
 </script>
