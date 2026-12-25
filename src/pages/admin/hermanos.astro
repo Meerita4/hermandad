@@ -87,9 +87,11 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     fecha_baja: string | null; motivo_baja: string | null; observaciones: string | null;
   }
 
-  // Cuotas que se ven en la tabla: los 3 años anteriores, el actual y el siguiente
+  // Cuotas que se ven en la tabla, del más reciente al más antiguo:
+  // el año siguiente, el actual y los 3 anteriores (p. ej. 2027 · 2026 · 2025 · 2024 · 2023)
   const actual = new Date().getFullYear();
-  const ANIOS = [actual - 3, actual - 2, actual - 1, actual, actual + 1];
+  const ANIOS = [actual + 1, actual, actual - 1, actual - 2, actual - 3];
+  const ANIO_MIN = Math.min(...ANIOS), ANIO_MAX = Math.max(...ANIOS);
   interface CuotaMin { hermano_id: number; anio: number; pagado: boolean; notas: string | null }
   let hermanos: Hermano[] = [];
   let cuotas = new Map<string, CuotaMin>();
@@ -108,7 +110,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       const [h, c] = await Promise.all([
         traerTodo<Hermano>((a, b) => supabase.from('hermanos').select('*').order('numero', { nullsFirst: false }).order('apellidos').range(a, b)),
         traerTodo<CuotaMin>((a, b) => supabase.from('cuotas').select('hermano_id, anio, pagado, notas')
-          .gte('anio', ANIOS[0]).lte('anio', ANIOS[ANIOS.length - 1]).range(a, b)),
+          .gte('anio', ANIO_MIN).lte('anio', ANIO_MAX).range(a, b)),
       ]);
       hermanos = h;
       cuotas = new Map(c.map((x) => [`${x.hermano_id}-${x.anio}`, x]));
