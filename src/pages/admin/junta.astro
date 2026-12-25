@@ -135,11 +135,12 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   document.getElementById('btn-nuevo')!.addEventListener('click', () => editar());
 
   // ---------------------------------------------------------------- auditoría
-  const ACCION: Record<string, string> = { INSERT: 'Alta', UPDATE: 'Modificación', DELETE: 'Borrado' };
+  const ACCION: Record<string, string> = { INSERT: 'Alta', UPDATE: 'Modificación', DELETE: 'Borrado', RENUMERAR: 'Renumeración' };
   const IGNORAR = new Set(['id', 'created_at', 'updated_at']);
 
   function describir(r: Registro): string {
     const d = r.despues ?? r.antes ?? {};
+    if (typeof d.texto === 'string') return d.texto;
     const quien = d.apellidos ? `${d.nombre} ${d.apellidos}` : d.nombre ?? (d.hermano_id ? `hermano #${d.hermano_id}` : '');
     let texto = [quien, d.anio].filter(Boolean).join(' · ');
     if (r.operacion === 'UPDATE' && r.antes && r.despues) {

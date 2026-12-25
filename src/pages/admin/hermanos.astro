@@ -180,10 +180,15 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     if (!h) return;
     if (btn.dataset.ver) return editar(h);
     if (btn.dataset.borrar) {
-      if (!confirm(`¿Eliminar definitivamente a ${h.nombre} ${h.apellidos}?\n\nSe borrarán también sus cuotas y puestos.\nSi solo causa baja, mejor edítalo y desmarca "Hermano activo".`)) return;
+      const posteriores = h.numero ? hermanos.filter((x) => (x.numero ?? 0) > h.numero!).length : 0;
+      if (!confirm(
+        `¿Eliminar definitivamente a ${h.nombre} ${h.apellidos}${h.numero ? ` (nº ${h.numero})` : ''}?\n\n` +
+        `Se borrarán también sus cuotas y puestos.` +
+        (posteriores ? `\nLos ${posteriores} hermanos con número posterior bajarán un puesto (el ${h.numero! + 1} pasará a ser el ${h.numero}, y así sucesivamente).` : '') +
+        `\n\nSi solo causa baja, mejor edítalo y desmarca "Hermano activo".`)) return;
       const { error } = await supabase.from('hermanos').delete().eq('id', id);
       if (error) return aviso(traducirError(error), 'error');
-      aviso('Hermano eliminado');
+      aviso(posteriores ? `Hermano eliminado · ${posteriores} hermanos renumerados` : 'Hermano eliminado');
       cargar();
     }
   });
