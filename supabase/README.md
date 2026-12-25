@@ -92,3 +92,13 @@ Si alguien pierde el móvil, el administrador puede quitarle la verificación en
 - Usa contraseñas largas. Si queréis más seguridad, Supabase permite activar la verificación en dos pasos (MFA).
 - Supabase hace copias de seguridad diarias en el plan Pro. En el plan gratuito, exportad de vez en cuando los listados a Excel desde el panel.
 - En el plan gratuito, Supabase **pausa el proyecto tras 7 días sin uso**. Se reactiva desde el panel de Supabase con un clic.
+
+## 6. Renumerar hermanos al borrar
+
+Si ya tenías el panel funcionando antes de este cambio, ejecuta una vez
+`supabase/renumerar.sql` en **SQL Editor → New query → Run**.
+
+A partir de ahí, al borrar un hermano, los que tienen un número posterior
+bajan para ocupar el hueco (si se borra el 30, el 31 pasa a ser el 30, etc.).
+Dar de **baja** a un hermano (desmarcar «Hermano activo») no cambia ningún número.
+
