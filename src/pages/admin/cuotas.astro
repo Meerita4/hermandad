@@ -177,7 +177,11 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   const filtro = document.getElementById('filtro') as HTMLSelectElement;
   const metodoDefecto = document.getElementById('metodo-defecto') as HTMLSelectElement;
 
-  for (let a = actual + 1; a >= actual - 10; a--) selAnio.add(new Option(String(a), String(a), false, a === actual));
+  // Años del desplegable: desde 2022 (primer año con cuotas) hasta el actual.
+  // A partir de noviembre aparece también el año siguiente, para ir preparando sus cuotas.
+  const PRIMER_ANIO = 2022;
+  const ultimoAnio = new Date().getMonth() >= 10 ? actual + 1 : actual;
+  for (let a = ultimoAnio; a >= PRIMER_ANIO; a--) selAnio.add(new Option(String(a), String(a), false, a === actual));
   const anioUrl = Number(new URLSearchParams(location.search).get('anio'));
   if (anioUrl) selAnio.value = String(anioUrl);
 
